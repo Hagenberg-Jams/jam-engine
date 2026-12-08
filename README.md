@@ -229,8 +229,17 @@ The workflow is pinned to the same release as the package, so a change to the bu
    ```
 
 3. Merge the feature here and tag a release, for example `git tag -a v0.3.0 -m "..." && git push origin v0.3.0`. The release workflow runs the tests and creates the GitHub release.
-4. Dependabot opens two pull requests in every site within a week: `composer` for the package and `actions` for the workflow. **Merge both**, so that package and workflow have the same version. Under **Insights → Dependency graph → Dependabot**, **Check for updates** starts it right away.
+4. Once the release exists, open the pull requests in the sites:
+
+   ```bash
+   composer update-sites -- v0.3.0                                 # every site of the organisation that uses the engine
+   composer update-sites -- v0.3.0 Hagenberg-Jams/<site>           # only this site
+   ```
+
+   It needs git and an authenticated `gh`. For each site it updates the package in `composer.lock` and the shared workflow in `.github/workflows` to the release, in one pull request on the branch `engine-<version>`. Sites that are already on the release or have that branch are skipped, so it can run again.
 5. Check the preview of each pull request, then merge. To publish a feature on all sites at the same time, merge the pull requests of all sites one after the other.
+
+Dependabot in the sites only updates third-party packages. It ignores the engine and does not watch the workflow, so that a release reaches the sites right away instead of with the weekly update.
 
 Do not merge engine updates into a site from one week before its jam until the end of its voting, unless they fix a problem.
 

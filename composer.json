@@ -43,7 +43,13 @@
             "@lint",
             "@analyse",
             "pest"
+        ],
+        "update-sites": [
+            "@php scripts/update-sites.php"
         ]
+    },
+    "scripts-descriptions": {
+        "update-sites": "Opens a pull request in every site to update the engine to a release: composer update-sites -- vX.Y.Z"
     },
     "config": {
         "sort-packages": true,
