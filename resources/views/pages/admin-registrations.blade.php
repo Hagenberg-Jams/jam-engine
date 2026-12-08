@@ -127,10 +127,134 @@ document.addEventListener('DOMContentLoaded', function () {
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(body)
         }).then(function (response) {
-            if (response.status === 409) { throw new Error('decline the team first'); }
-            if (!response.ok) { throw new Error(response.status); }
-            load();
+            return response.json().catch(function () { return {}; }).then(function (data) {
+                if (!response.ok) { throw new Error(problems[data.error] ? problems[data.error](data) : String(response.status)); }
+                errorBox.classList.add('hidden');
+                load();
+            });
         }).catch(function (error) { fail('The change failed (' + error.message + ').'); });
+    }
+
+    var problems = {
+        not_declined: function () { return 'decline the team first'; },
+        not_active: function () { return 'the team is declined or cancelled'; },
+        validation: function (data) { return 'check ' + (data.fields || []).join(', '); },
+        too_many_people: function (data) { return 'the merged team would have ' + data.people + ' people, at most ' + data.max + ' are allowed'; },
+        not_found: function () { return 'the team no longer exists, reload the page'; }
+    };
+
+    var field = 'rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1';
+
+    function select(options, name) {
+        var node = element('select', field);
+        node.name = name;
+        options.forEach(function (option) {
+            var item = element('option', '', option.label);
+            item.value = option.value;
+            node.appendChild(item);
+        });
+        return node;
+    }
+
+    // A form under the buttons of a card, for the actions that need more than a click.
+    function panel(card, build) {
+        var old = card.querySelector('form');
+        if (old) { old.remove(); }
+        if (old && old.build === build) { return; }
+        var form = element('form', 'flex flex-wrap gap-2 items-center mt-3 rounded bg-gray-100 dark:bg-gray-800 p-3');
+        form.build = build;
+        build(form);
+        card.appendChild(form);
+        var first = form.querySelector('input, select');
+        if (first) { first.focus(); }
+    }
+
+    function emailForm(registration, form) {
+        var input = element('input', field + ' min-w-64');
+        input.type = 'email';
+        input.required = true;
+        input.name = 'contact_email';
+        input.value = registration.contact_email;
+        var save = element('button', '{{ $button }} border-primary-600', 'Save address');
+        form.append(element('label', 'text-sm', 'Contact e-mail'), input, save,
+            element('span', 'text-sm text-gray-600 dark:text-gray-400 w-full', 'With "Mail the team", the new address gets a new link to the registration. The old link stops working.'));
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            act(registration, { action: 'email', contact_email: input.value });
+        });
+    }
+
+    // People as lines of "Real name; nickname; Discord; remote", for adding and editing a team.
+    function parseMembers(value) {
+        return value.split('\n').map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
+            var parts = line.split(';').map(function (part) { return part.trim(); });
+            var remote = parts.length > 1 && parts[parts.length - 1].toLowerCase() === 'remote';
+            if (remote) { parts.pop(); }
+            return { real_name: parts[0] || '', nickname: parts[1] || '', discord: parts[2] || '', remote: remote };
+        });
+    }
+
+    function memberLine(member) {
+        var parts = [member.real_name, member.nickname, member.discord];
+        if (member.remote) { return parts.join('; ') + '; remote'; }
+        while (parts.length > 1 && !parts[parts.length - 1]) { parts.pop(); }
+        return parts.join('; ');
+    }
+
+    function editForm(registration, form) {
+        var name = element('input', field + ' min-w-64');
+        name.name = 'team_name';
+        name.required = true;
+        name.value = registration.team_name;
+        var people = element('textarea', field + ' w-full font-mono text-sm');
+        people.name = 'members';
+        people.rows = Math.max(3, registration.members.length + 1);
+        people.value = registration.members.map(memberLine).join('\n');
+        form.append(element('label', 'text-sm', 'Team name'), name, people,
+            element('span', 'text-sm text-gray-600 dark:text-gray-400 w-full', 'One person per line: Real name; nickname; Discord; remote. '
+                + 'People keep their programme and the name shown as long as real name and nickname stay the same. The team keeps its seats if it does not grow.'),
+            element('button', '{{ $button }} border-primary-600', 'Save team'));
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            act(registration, { action: 'edit', registration: { team_name: name.value, members: parseMembers(people.value) } });
+        });
+    }
+
+    function mergeForm(registration, form, others) {
+        var target = select(others.map(function (r) { return { value: r.id, label: r.team_name + ' (' + r.people + ' people)' }; }), 'into');
+        var name = select([], 'team_name');
+        var contact = select([], 'contact_email');
+        var preview = element('p', 'text-sm w-full');
+        var update = function () {
+            var other = others.find(function (r) { return r.id === target.value; });
+            [[name, other.team_name, registration.team_name], [contact, other.contact_email, registration.contact_email]].forEach(function (entry) {
+                var values = entry[1] === entry[2] ? [entry[1]] : [entry[1], entry[2]];
+                entry[0].replaceChildren.apply(entry[0], values.map(function (value) { var o = element('option', '', value); o.value = value; return o; }));
+            });
+            var people = other.members.concat(registration.members.filter(function (member) {
+                return !other.members.some(function (person) { return samePerson(person, member); });
+            }));
+            preview.textContent = 'Afterwards: ' + people.length + ' people (' + people.map(function (p) { return p.real_name; }).join(', ') + '). '
+                + '"' + registration.team_name + '" is removed, "' + other.team_name + '" keeps its place in the order of registration.';
+        };
+        target.addEventListener('change', update);
+        update();
+        form.append(element('label', 'text-sm', 'Into'), target, element('label', 'text-sm', 'Name'), name, element('label', 'text-sm', 'Contact'), contact,
+            element('button', '{{ $button }} border-primary-600', 'Merge'), preview);
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            act(registration, { action: 'merge', into: target.value, team_name: name.value, contact_email: contact.value });
+        });
+    }
+
+    // The same rule as on the server: the same real name, in any order of the words, or the same Discord name.
+    function fold(value) {
+        return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    }
+    function samePerson(a, b) {
+        var name = function (value) { return fold(value).split(' ').filter(Boolean).sort().join(' '); };
+        var discord = function (value) { return String(value || '').trim().toLowerCase().replace(/^@/, ''); };
+        return (name(a.real_name) !== '' && name(a.real_name) === name(b.real_name)) || (discord(a.discord) !== '' && discord(a.discord) === discord(b.discord));
     }
 
     function tile(label, value) {
@@ -171,6 +295,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
             card.appendChild(element('p', 'text-sm mt-1', registration.contact_email + (state.capacity ? ' · ' + label(registration.wish === 'remote' ? 'remote_wish' : registration.wish) : '')));
 
+            if ((registration.warnings || []).length > 0) {
+                var hints = element('ul', 'mt-2 rounded bg-amber-100 dark:bg-amber-900/40 px-3 py-2 text-sm list-none warnings');
+                registration.warnings.forEach(function (warning) { hints.appendChild(element('li', '', '⚠ ' + warning.text)); });
+                card.appendChild(hints);
+            }
+
             var people = element('ul', 'mt-2 list-disc pl-6');
             registration.members.forEach(function (member) {
                 var shownAs = member.show_as === 'nick' && member.nickname ? ' → shown as ' + member.nickname : '';
@@ -197,6 +327,21 @@ document.addEventListener('DOMContentLoaded', function () {
             ['onsite', 'remote', 'waitlist'].forEach(function (placement) {
                 if (registration.placement !== placement) { add('Move to ' + label(placement).toLowerCase(), { action: 'place', placement: placement }); }
             });
+            var isActive = function (r) { return r.status !== 'cancelled' && r.status !== 'declined'; };
+            if (isActive(registration)) {
+                var others = state.registrations.filter(function (r) { return r !== registration && isActive(r); });
+                var open = function (text, build) {
+                    var button = element('button', '{{ $button }} border-gray-400', text);
+                    button.type = 'button';
+                    button.addEventListener('click', function () { panel(card, build); });
+                    actions.appendChild(button);
+                };
+                open('Edit team', function (form) { editForm(registration, form); });
+                open('Change e-mail', function (form) { emailForm(registration, form); });
+                if (others.length > 0) {
+                    open('Merge into…', function (form) { mergeForm(registration, form, others); });
+                }
+            }
             // Only declined or cancelled teams can be deleted, so that every team hears about it before.
             var removable = registration.status === 'declined' || registration.status === 'cancelled';
             var remove = element('button', '{{ $button }} ' + red + ' ml-auto', 'Delete');
@@ -228,11 +373,9 @@ document.addEventListener('DOMContentLoaded', function () {
     addForm.addEventListener('submit', function (event) {
         event.preventDefault();
         errorBox.classList.add('hidden');
-        var members = addForm.elements.members.value.split('\n').map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
-            var parts = line.split(';').map(function (part) { return part.trim(); });
-            var remote = parts.length > 1 && parts[parts.length - 1].toLowerCase() === 'remote';
-            if (remote) { parts.pop(); }
-            return { real_name: parts[0] || '', nickname: parts[1] || '', discord: parts[2] || '', show_as: parts[1] ? 'nick' : 'real', remote: remote };
+        var members = parseMembers(addForm.elements.members.value).map(function (member) {
+            member.show_as = member.nickname ? 'nick' : 'real';
+            return member;
         });
         fetch('/api/admin/registrations', {
             method: 'POST',

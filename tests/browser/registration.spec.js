@@ -149,6 +149,96 @@ test('lists registrations for the organisers and confirms one', async ({ page })
     expect(actions[0]).toEqual({ action: 'confirm', id: 'a', notify: true });
 });
 
+test('shows warnings, changes the contact address and merges two teams', async ({ page }) => {
+    const actions = [];
+    const member = (real, discord = '') => ({ real_name: real, nickname: '', show_as: 'real', discord, program: 'Game Design', remote: false });
+    const registration = (id, name, email, members, warnings = []) => ({ id, team_name: name, contact_email: email, programs: [], wish: 'onsite_preferred',
+        placement: 'onsite', status: 'pending', people: members.length, onsite_people: members.length, comment: '', created_at: 1, members, warnings });
+    const data = {
+        year: 2025, capacity: 10, seats_taken: 5,
+        registrations: [
+            registration('a', 'Macro', 'max@schol.example', [member('Max Hartner'), member('Faris Lehner', 'aries')],
+                [{ kind: 'duplicate', text: 'Same team name as a later registration.' }]),
+            registration('b', 'Macro 2', 'max@school.example', [member('Hartner Max'), member('Faris L.', 'Aries'), member('Neu Person')]),
+        ],
+    };
+    await page.route('**/api/admin/registrations', (route) => {
+        if (route.request().method() === 'POST') {
+            actions.push(route.request().postDataJSON());
+            return route.fulfill({ json: { mailed: true } });
+        }
+        return route.fulfill({ json: data });
+    });
+    await page.goto('/game/admin/registrations.html');
+
+    const first = page.locator('#admin-list article').first();
+    const second = page.locator('#admin-list article').nth(1);
+    await expect(first.locator('.warnings')).toContainText('Same team name as a later registration.');
+    await expect(second.locator('.warnings')).toHaveCount(0);
+
+    await first.getByRole('button', { name: 'Change e-mail' }).click();
+    await first.locator('input[name=contact_email]').fill('max@school.example');
+    await first.getByRole('button', { name: 'Save address' }).click();
+    await expect.poll(() => actions.length).toBe(1);
+    expect(actions[0]).toEqual({ action: 'email', contact_email: 'max@school.example', id: 'a', notify: true });
+
+    await second.getByRole('button', { name: 'Merge into…' }).click();
+    await expect(second.locator('form')).toContainText('Afterwards: 3 people (Max Hartner, Faris Lehner, Neu Person)');
+    await second.locator('select[name=team_name]').selectOption('Macro 2');
+    await page.locator('#send-mail').uncheck();
+    await second.getByRole('button', { name: 'Merge', exact: true }).click();
+    await expect.poll(() => actions.length).toBe(2);
+    expect(actions[1]).toEqual({ action: 'merge', into: 'a', team_name: 'Macro 2', contact_email: 'max@schol.example', id: 'b', notify: false });
+});
+
+test('edits the people of a team as lines', async ({ page }) => {
+    let sent = null;
+    const members = [
+        { real_name: 'Ann Real', nickname: 'Annie', show_as: 'nick', discord: 'ann', program: 'Game Design', remote: false },
+        { real_name: 'Hato', nickname: '', show_as: 'real', discord: '', program: 'Game Design', remote: false },
+        { real_name: 'Dee Real', nickname: '', show_as: 'real', discord: '', program: '', remote: true },
+    ];
+    await page.route('**/api/admin/registrations', (route) => {
+        if (route.request().method() === 'POST') {
+            sent = route.request().postDataJSON();
+            return route.fulfill({ json: { mailed: true } });
+        }
+        return route.fulfill({ json: { year: 2025, capacity: null, seats_taken: 0, registrations: [{ id: 'a', team_name: 'Owls', contact_email: 'a@example.org',
+            programs: [], wish: 'onsite_preferred', placement: 'onsite', status: 'confirmed', people: 3, onsite_people: 2, comment: '', created_at: 1, members, warnings: [] }] } });
+    });
+    await page.goto('/game/admin/registrations.html');
+
+    const card = page.locator('#admin-list article').first();
+    await card.getByRole('button', { name: 'Edit team' }).click();
+    const people = card.locator('textarea[name=members]');
+    await expect(people).toHaveValue('Ann Real; Annie; ann\nHato\nDee Real; ; ; remote');
+
+    await people.fill('Ann Real; Annie; ann\nDee Real; ; ; remote');
+    await card.locator('input[name=team_name]').fill('Night Owls');
+    await card.getByRole('button', { name: 'Save team' }).click();
+
+    await expect.poll(() => sent).not.toBeNull();
+    expect(sent).toEqual({ action: 'edit', id: 'a', notify: true, registration: { team_name: 'Night Owls', members: [
+        { real_name: 'Ann Real', nickname: 'Annie', discord: 'ann', remote: false },
+        { real_name: 'Dee Real', nickname: '', discord: '', remote: true },
+    ] } });
+});
+
+test('shows why a merge failed', async ({ page }) => {
+    const member = { real_name: 'A', nickname: '', show_as: 'real', discord: '', program: '', remote: false };
+    const registration = (id) => ({ id, team_name: `Team ${id}`, contact_email: `${id}@example.org`, programs: [], wish: 'onsite_preferred', placement: 'onsite',
+        status: 'pending', people: 1, onsite_people: 1, comment: '', created_at: 1, members: [{ ...member, real_name: id }], warnings: [] });
+    await page.route('**/api/admin/registrations', (route) => (route.request().method() === 'POST'
+        ? route.fulfill({ status: 422, json: { error: 'too_many_people', people: 7, max: 6 } })
+        : route.fulfill({ json: { year: 2025, capacity: null, seats_taken: 0, registrations: [registration('x'), registration('y')] } })));
+    await page.goto('/game/admin/registrations.html');
+
+    const card = page.locator('#admin-list article').first();
+    await card.getByRole('button', { name: 'Merge into…' }).click();
+    await card.getByRole('button', { name: 'Merge', exact: true }).click();
+    await expect(page.locator('#admin-error')).toContainText('the merged team would have 7 people, at most 6 are allowed');
+});
+
 test('adds a registration from an earlier form', async ({ page }) => {
     let sent = null;
     await page.route('**/api/admin/registrations', (route) => {

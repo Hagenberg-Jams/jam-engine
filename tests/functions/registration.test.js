@@ -394,6 +394,171 @@ describe('admin', () => {
     });
 });
 
+describe('admin: contact address, merging and warnings', () => {
+    let site;
+    beforeEach(() => {
+        site = env();
+    });
+
+    const action = (body) => new Request('https://jam.example/api/admin/registrations', { method: 'POST', body: JSON.stringify(body) });
+    const self = (token) => new Request('https://jam.example/api/registration/self', { headers: { authorization: `Bearer ${token}` } });
+    const person = (real_name, extra = {}) => ({ program: 'SE.ba', real_name, ...extra });
+
+    /** Registers a team and returns its id and the token from its mail. */
+    async function register(overrides, ip) {
+        const deps = fakeDeps();
+        const body = await (await handleCreate(post(team(overrides), ip), site, deps, config)).json();
+        const row = site.JAM_DB.sqlite.prepare('SELECT id FROM registrations ORDER BY created_at DESC, rowid DESC').get();
+
+        return { id: row.id, token: tokenFrom(deps.mails[0]), placement: body.placement };
+    }
+    const list = async () => (await (await handleAdminList(site, config)).json()).registrations;
+
+    it('changes the contact address and mails a new link there, so the old one stops working', async () => {
+        const { id, token } = await register();
+        const deps = fakeDeps();
+        const response = await handleAdminAction(action({ id, action: 'email', contact_email: ' Right@Example.org ' }), site, deps, config);
+
+        expect(response.status).toBe(200);
+        expect((await response.json()).registration.contact_email).toBe('right@example.org');
+        expect(deps.mails).toHaveLength(1);
+        expect(deps.mails[0].to).toBe('right@example.org');
+        expect(deps.mails[0].text).toContain('changed the contact address');
+        expect((await handleSelf(self(token), site, fakeDeps(), config)).status).toBe(404);
+        expect((await handleSelf(self(tokenFrom(deps.mails[0])), site, fakeDeps(), config)).status).toBe(200);
+    });
+
+    it('changes the address without a mail and keeps the link, and rejects invalid addresses', async () => {
+        const { id, token } = await register();
+        const quiet = fakeDeps();
+        await handleAdminAction(action({ id, action: 'email', contact_email: 'new@example.org', notify: false }), site, quiet, config);
+
+        expect(quiet.mails).toEqual([]);
+        expect((await handleSelf(self(token), site, fakeDeps(), config)).status).toBe(200);
+        expect((await handleAdminAction(action({ id, action: 'email', contact_email: 'nope' }), site, fakeDeps(), config)).status).toBe(422);
+
+        await handleAdminAction(action({ id, action: 'decline', notify: false }), site, fakeDeps(), config);
+        expect((await handleAdminAction(action({ id, action: 'email', contact_email: 'x@example.org' }), site, fakeDeps(), config)).status).toBe(409);
+    });
+
+    it('merges a duplicate into the first registration, without the people twice, and mails one link', async () => {
+        const first = await register({}, 'a');
+        const second = await register({ contact_email: 'lead@example.org' }, 'b');
+        const deps = fakeDeps();
+        const response = await handleAdminAction(action({ id: second.id, action: 'merge', into: first.id }), site, deps, config);
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.registration).toMatchObject({ id: first.id, team_name: 'Pixel Pushers', people: 2, onsite_people: 2, placement: 'onsite' });
+        expect(await list()).toHaveLength(1);
+        expect(site.JAM_DB.sqlite.prepare('SELECT COUNT(*) AS n FROM members').get().n).toBe(2);
+        expect(deps.mails.map((mail) => mail.to)).toEqual(['lead@example.org']);
+        expect(deps.mails[0].text).toContain('/register/edit#');
+        expect((await handleSelf(self(first.token), site, fakeDeps(), config)).status).toBe(404);
+    });
+
+    it('merges two teams under the chosen name and contact, and tells the other contact', async () => {
+        const solo = await register({ team_name: 'Solo', contact_email: 'solo@example.org', members: [person('Cy Real')] }, 'a');
+        const duo = await register({ team_name: 'Duo', contact_email: 'duo@example.org', members: [person('Real Ann'), person('Dee Real')] }, 'b');
+        const deps = fakeDeps();
+        await handleAdminAction(action({ id: solo.id, action: 'confirm', notify: false }), site, fakeDeps(), config);
+        const response = await handleAdminAction(action({ id: duo.id, action: 'merge', into: solo.id, team_name: 'Duo', contact_email: 'duo@example.org' }), site, deps, config);
+        const merged = (await response.json()).registration;
+
+        // The target keeps its id and its place in the order, the merged team is confirmed because one of the two was.
+        expect(merged).toMatchObject({ id: solo.id, team_name: 'Duo', contact_email: 'duo@example.org', status: 'confirmed', people: 3, placement: 'onsite' });
+        expect(merged.members.map((member) => member.real_name)).toEqual(['Cy Real', 'Real Ann', 'Dee Real']);
+        expect(deps.mails.map((mail) => mail.to)).toEqual(['duo@example.org', 'solo@example.org']);
+        expect(deps.mails[1].text).toContain('duo@example.org manages the registration');
+        expect(deps.mails[1].text).not.toContain('/register/edit#');
+    });
+
+    it('keeps people once who are in both teams with the name in another order or the same Discord name', async () => {
+        const a = await register({ team_name: 'A', members: [person('Lorenz Haas'), person('Eva Springl', { discord: '@eva' })] }, 'a');
+        const b = await register({ team_name: 'B', members: [person('Haas Lorenz'), person('Eva S.', { discord: 'Eva' }), person('New One')] }, 'b');
+        const merged = (await (await handleAdminAction(action({ id: b.id, action: 'merge', into: a.id, notify: false }), site, fakeDeps(), config)).json()).registration;
+
+        expect(merged.members.map((member) => member.real_name)).toEqual(['Lorenz Haas', 'Eva Springl', 'New One']);
+    });
+
+    it('refuses a merged team that is too big, and checks the seats again when it needs more than both had', async () => {
+        const first = await register({ team_name: 'First', members: ['A', 'B', 'C'].map((name) => person(name)) }, 'a');
+        const late = await register({ team_name: 'Late', members: ['D', 'E', 'F'].map((name) => person(name)) }, 'b');
+        expect(late.placement).toBe('remote');
+
+        const refused = await handleAdminAction(action({ id: late.id, action: 'merge', into: first.id }), site, fakeDeps(), { ...config, teamSize: [1, 5] });
+        expect(refused.status).toBe(422);
+        expect(await refused.json()).toEqual({ error: 'too_many_people', people: 6, max: 5 });
+
+        // 6 people on site need more than the 3 seats the teams had, and do not fit into 5 seats. The team chose remote for that case.
+        const response = await handleAdminAction(action({ id: late.id, action: 'merge', into: first.id }), site, fakeDeps(), config);
+        expect((await response.json()).registration).toMatchObject({ people: 6, placement: 'remote' });
+    });
+
+    it('rejects merging into itself or into a declined team', async () => {
+        const a = await register({ team_name: 'A' }, 'a');
+        const b = await register({ team_name: 'B', members: [person('Zed')] }, 'b');
+
+        expect((await handleAdminAction(action({ id: a.id, action: 'merge', into: a.id }), site, fakeDeps(), config)).status).toBe(404);
+        await handleAdminAction(action({ id: b.id, action: 'decline', notify: false }), site, fakeDeps(), config);
+        expect((await handleAdminAction(action({ id: a.id, action: 'merge', into: b.id }), site, fakeDeps(), config)).status).toBe(409);
+    });
+
+    it('edits the team after the deadline, keeps programmes and shown names, and mails the team without a link', async () => {
+        const { id, token } = await register({ members: [
+            person('Ann Real', { nickname: 'Annie', show_as: 'real' }),
+            person('Hato Real', { nickname: 'Hato', show_as: 'nick' }),
+            person('Bo Real', { program: 'MTD.ba' }),
+        ] });
+        const deps = fakeDeps({ now: Date.parse('2026-12-09T12:00:00+01:00') });
+        const members = [{ real_name: 'Real Ann', nickname: 'Annie', discord: '' }, { real_name: 'Bo Real', nickname: 'Bobo', discord: 'bo' }, { real_name: 'New One' }];
+        const response = await handleAdminAction(action({ id, action: 'edit', registration: { team_name: 'Renamed', members } }), site, deps, config);
+        const edited = (await response.json()).registration;
+
+        expect(response.status).toBe(200);
+        expect(edited).toMatchObject({ id, team_name: 'Renamed', contact_email: 'lead@example.org', people: 3, placement: 'onsite', status: 'pending' });
+        expect(edited.members).toEqual([
+            { position: 0, real_name: 'Real Ann', nickname: 'Annie', show_as: 'real', discord: '', program: 'SE.ba', remote: false },
+            { position: 1, real_name: 'Bo Real', nickname: 'Bobo', show_as: 'nick', discord: 'bo', program: 'MTD.ba', remote: false },
+            { position: 2, real_name: 'New One', nickname: '', show_as: 'real', discord: '', program: '', remote: false },
+        ]);
+        expect(deps.mails).toHaveLength(1);
+        expect(deps.mails[0].subject).toContain('Your registration has changed');
+        expect(deps.mails[0].text).toContain('- New One');
+        expect(deps.mails[0].text).not.toContain('/register/edit#');
+        expect((await handleSelf(self(token), site, fakeDeps(), config)).status).toBe(200);
+    });
+
+    it('checks the seats again when an edited team grows, and rejects an empty team or name', async () => {
+        const { id } = await register({ members: [person('A'), person('B')] }, 'a');
+        await register({ team_name: 'Other', members: [person('C'), person('D')] }, 'b');
+        const grow = { team_name: 'Pixel Pushers', members: ['A', 'B', 'E', 'F'].map((name) => ({ real_name: name })) };
+        const grown = await handleAdminAction(action({ id, action: 'edit', notify: false, registration: grow }), site, fakeDeps(), config);
+
+        // 4 people on site and 2 seats of the other team do not fit into 5. The team chose remote for that case.
+        expect((await grown.json()).registration.placement).toBe('remote');
+
+        const empty = await handleAdminAction(action({ id, action: 'edit', registration: { team_name: '', members: [] } }), site, fakeDeps(), config);
+        expect(empty.status).toBe(422);
+        expect((await empty.json()).fields).toEqual(['team_name', 'members']);
+    });
+
+    it('warns about duplicates, people in two teams and contact addresses that look like typos', async () => {
+        await register({ team_name: 'Macro', contact_email: 'a@school.example', members: [person('Max Hartner')] }, 'a');
+        await register({ team_name: 'MACRO', contact_email: 'b@school.example', members: [person('Hartner Max')] }, 'b');
+        await register({ team_name: 'Ducks', contact_email: 'c@schoo1.example', members: [person('Azrael B', { nickname: 'Hato', show_as: 'nick' })] }, 'c');
+        await register({ team_name: 'Fish', contact_email: 'd@gmial.com', members: [person('Hato')] }, 'd');
+        await register({ team_name: 'Calm', contact_email: 'e@example.org', members: [person('Nobody Else')] }, 'e');
+        const warnings = Object.fromEntries((await list()).map((registration) => [registration.team_name, registration.warnings.map((warning) => warning.text)]));
+
+        expect(warnings.Macro).toEqual(['Same team name as a later registration.', 'Max Hartner is also in "MACRO".']);
+        expect(warnings.MACRO).toEqual(['Same team name as an earlier registration.', 'Hartner Max is also in "Macro".']);
+        expect(warnings.Ducks).toEqual(['Azrael B (Hato) may be Hato in "Fish".', 'Check the contact address: did the team mean @school.example?']);
+        expect(warnings.Fish).toEqual(['Hato may be Azrael B (Hato) in "Ducks".', 'Check the contact address: did the team mean @gmail.com?']);
+        expect(warnings.Calm).toEqual([]);
+    });
+});
+
 describe('Access token', () => {
     const access = { team: 'jams', aud: 'aud-tag' };
     let keys;

@@ -12,9 +12,9 @@ export { forRequest, json, sendMail, sha256 };
 const WISHES = ['onsite_only', 'onsite_preferred', 'remote'];
 const PLACEMENTS = ['onsite', 'remote', 'waitlist'];
 const MAX_PER_HOUR = 5;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const text =(value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
 function randomToken() {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -46,7 +46,7 @@ export function validate(input, config, { organisers = false } = {}) {
         errors.push('team_name');
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact_email)) {
+    if (!EMAIL.test(data.contact_email)) {
         errors.push('contact_email');
     }
 
@@ -192,7 +192,14 @@ export function teamMail(event, registration, config, token) {
         placement: `Your participation: ${config.siteName} ${config.year}`,
         cancelled: `Registration cancelled: ${config.siteName} ${config.year}`,
         added: `Please check your registration: ${config.siteName} ${config.year}`,
+        merged: `Your teams are merged: ${config.siteName} ${config.year}`,
+        merged_info: `Your teams are merged: ${config.siteName} ${config.year}`,
+        address: `Please check your registration: ${config.siteName} ${config.year}`,
+        edited: `Your registration has changed: ${config.siteName} ${config.year}`,
     };
+    const confirmation = registration.status === 'confirmed' ? ' Your registration is confirmed.' : ' We will confirm your registration soon.';
+    const checkLink = 'Please check the details below. With the link at the end of this mail, you can see your registration, '
+        + 'change it while the registration is open, or cancel it.';
     const bodies = {
         received: `Thank you for registering for the ${config.siteName} ${config.year}. We will confirm your registration soon.\n\n${PLACEMENT_TEXT[registration.placement]}`,
         confirmed: `Your registration for the ${config.siteName} ${config.year} is confirmed. ${PLACEMENT_TEXT[registration.placement]}${texts.confirmed ? `\n\n${texts.confirmed}` : ''}`,
@@ -204,12 +211,21 @@ export function teamMail(event, registration, config, token) {
             + `the real name or a nickname appears on the website, or cancel the registration.\n\n${PLACEMENT_TEXT[registration.placement]}`
             + (registration.status === 'confirmed' ? ' Your registration is confirmed.' : '')
             + `\n\nHow we handle your data: ${config.siteUrl}/imprint#registration`,
+        merged: `The organisers of the ${config.siteName} ${config.year} have merged two registrations into one, for the team "${registration.team_name}". `
+            + `${checkLink}\n\n${PLACEMENT_TEXT[registration.placement]}${confirmation}`,
+        merged_info: `The organisers of the ${config.siteName} ${config.year} have merged your registration with another one, `
+            + `for the team "${registration.team_name}". From now on, ${registration.contact_email} manages the registration and has received the link to change it.`
+            + `\n\n${PLACEMENT_TEXT[registration.placement]}${confirmation}`,
+        edited: `The organisers of the ${config.siteName} ${config.year} have changed your registration. Please check the details below, `
+            + `and reply to this mail if something is wrong.\n\n${PLACEMENT_TEXT[registration.placement]}${confirmation}`,
+        address: `The organisers of the ${config.siteName} ${config.year} have changed the contact address of your registration to this address. `
+            + `${checkLink}\n\n${PLACEMENT_TEXT[registration.placement]}${confirmation}`,
     };
 
     return {
         to: registration.contact_email,
         subject: subjects[event],
-        text: `${bodies[event]}\n\n${teamSummary(registration, config)}${event === 'declined' || event === 'cancelled' ? '' : editLink}\n\n${config.siteName}\n${config.siteUrl}`,
+        text: `${bodies[event]}\n\n${teamSummary(registration, config)}${['declined', 'cancelled', 'merged_info'].includes(event) ? '' : editLink}\n\n${config.siteName}\n${config.siteUrl}`,
     };
 }
 
@@ -334,7 +350,14 @@ export async function handleSelf(request, env, deps, config) {
         return json(422, { error: 'validation', fields: errors });
     }
 
-    // A team keeps its seats on site as long as it does not bring more people. Otherwise the seats are checked again.
+    const updated = await updateRegistration(db, registration, data, config, deps);
+    await sendMail(deps, env, config, organiserMail('updated', updated, config));
+
+    return json(200, { registration: publicView(updated) });
+}
+
+/** Stores the changed team. It keeps its seats on site as long as it does not bring more people. Otherwise the seats are checked again. */
+async function updateRegistration(db, registration, data, config, deps) {
     const keepSeat = registration.placement === 'onsite' && data.onsite > 0 && data.onsite <= registration.onsite_people;
     const placement = keepSeat ? "'onsite'" : PLACEMENT_SQL;
 
@@ -347,10 +370,7 @@ export async function handleSelf(request, env, deps, config) {
         ...memberStatements(db, registration.id, data.members),
     ]);
 
-    const updated = await findRegistration(db, 'id', registration.id);
-    await sendMail(deps, env, config, organiserMail('updated', updated, config));
-
-    return json(200, { registration: publicView(updated) });
+    return findRegistration(db, 'id', registration.id);
 }
 
 // Handlers for the admin API. The caller has checked the Access token before.
@@ -360,12 +380,107 @@ export async function handleAdminList(env, config) {
     const { results } = await db.prepare('SELECT id FROM registrations WHERE year = ? ORDER BY created_at').bind(config.year).all();
     const registrations = await Promise.all(results.map((row) => findRegistration(db, 'id', row.id)));
 
+    const warnings = findWarnings(registrations);
+
     return json(200, {
         year: config.year,
         capacity: config.capacity,
         seats_taken: await seatsTaken(db, config.year),
-        registrations: registrations.map(publicView),
+        registrations: registrations.map((registration) => ({ ...publicView(registration), warnings: warnings.get(registration.id) ?? [] })),
     });
+}
+
+// Checks for the admin page: duplicates and contact addresses that may not work
+
+const fold = (value) => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** A name that ignores case, accents and the order of the words, so that "Haas Lorenz" is "Lorenz Haas". */
+export const nameKey = (name) => fold(name).split(' ').filter(Boolean).sort().join(' ');
+
+const discordKey = (discord) => String(discord ?? '').trim().toLowerCase().replace(/^@/, '');
+
+/** Whether two people are the same: the same real name or the same Discord name. */
+export function samePerson(a, b) {
+    const name = nameKey(a.real_name);
+    const discord = discordKey(a.discord);
+
+    return (name !== '' && name === nameKey(b.real_name)) || (discord !== '' && discord === discordKey(b.discord));
+}
+
+/** A weaker hint than `samePerson`: the nickname of one is the name or nickname of the other. */
+const nicknameMatches = (a, b) => nameKey(a.nickname) !== '' && [nameKey(b.real_name), nameKey(b.nickname)].includes(nameKey(a.nickname));
+
+const describe = (member) => (member.nickname ? `${member.real_name} (${member.nickname})` : member.real_name);
+
+/** Common mail providers, to find typos in addresses that only one team uses. */
+const KNOWN_DOMAINS = ['gmail.com', 'googlemail.com', 'gmx.at', 'gmx.net', 'gmx.de', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com',
+    'icloud.com', 'me.com', 'proton.me', 'protonmail.com', 'web.de', 'aon.at', 'a1.net'];
+
+function distance(a, b) {
+    let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+        const current = [i];
+        for (let j = 1; j <= b.length; j++) {
+            current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        previous = current;
+    }
+
+    return previous[b.length];
+}
+
+/**
+ * Hints for the organisers, by registration id: the same team name or contact address twice, people who appear in
+ * more than one team, and addresses whose domain looks like a typo of a common one or of one that other teams use.
+ * Declined and cancelled registrations are left out.
+ */
+export function findWarnings(registrations) {
+    const active = registrations.filter((registration) => !['declined', 'cancelled'].includes(registration.status));
+    const warnings = new Map(active.map((registration) => [registration.id, []]));
+    const add = (registration, kind, text) => warnings.get(registration.id).push({ kind, text });
+    const domainOf = (registration) => registration.contact_email.split('@').pop();
+    const domainCount = new Map();
+    active.forEach((registration) => domainCount.set(domainOf(registration), (domainCount.get(domainOf(registration)) ?? 0) + 1));
+
+    active.forEach((registration, index) => {
+        active.forEach((other, otherIndex) => {
+            if (other === registration) {
+                return;
+            }
+            if (fold(other.team_name) === fold(registration.team_name)) {
+                add(registration, 'duplicate', `Same team name as ${otherIndex < index ? 'an earlier' : 'a later'} registration.`);
+            }
+            if (other.contact_email === registration.contact_email) {
+                add(registration, 'duplicate', `Same contact address as "${other.team_name}".`);
+            }
+
+            registration.members.forEach((member) => {
+                other.members.forEach((person) => {
+                    if (samePerson(member, person)) {
+                        add(registration, 'person', `${member.real_name} is also in "${other.team_name}".`);
+                    } else if (nicknameMatches(member, person) || nicknameMatches(person, member)) {
+                        add(registration, 'person', `${describe(member)} may be ${describe(person)} in "${other.team_name}".`);
+                    }
+                });
+            });
+        });
+
+        // A domain that several teams use is probably right, so only rare ones are compared.
+        const domain = domainOf(registration);
+        const common = [...KNOWN_DOMAINS, ...[...domainCount].filter(([name, count]) => name !== domain && count >= 2).map(([name]) => name)];
+        if (!common.includes(domain) && (domainCount.get(domain) ?? 0) < 2) {
+            const near = common.find((name) => distance(name, domain) <= 2);
+            if (near) {
+                add(registration, 'email', `Check the contact address: did the team mean @${near}?`);
+            }
+        }
+        if (/\.(con|cmo|ocm|cpm|comm|coom)$/.test(domain)) {
+            add(registration, 'email', 'Check the contact address: the domain ends unusually.');
+        }
+    });
+
+    return warnings;
 }
 
 export async function handleAdminAction(request, env, deps, config) {
@@ -406,6 +521,15 @@ export async function handleAdminAction(request, env, deps, config) {
         return json(200, { deleted: true });
     }
 
+    const corrections = { edit: editTeam, email: changeEmail, merge };
+    if (Object.hasOwn(corrections, input.action)) {
+        if (['declined', 'cancelled'].includes(registration.status)) {
+            return json(409, { error: 'not_active' });
+        }
+
+        return corrections[input.action](input, registration, db, deps, env, config);
+    }
+
     const changes = {
         confirm: { status: 'confirmed', mail: 'confirmed' },
         decline: { status: 'declined', mail: 'declined' },
@@ -427,7 +551,128 @@ export async function handleAdminAction(request, env, deps, config) {
     return json(200, { registration: publicView(updated), mailed });
 }
 
-const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+/**
+ * Changes the team name and the people, also after the deadline, for example when someone leaves a team.
+ * A person keeps the programme and the choice of the name shown, as long as the real name and the nickname stay the same.
+ * Contact, wish, comment, status and the link stay as they are.
+ */
+async function editTeam(input, registration, db, deps, env, config) {
+    const changes = input.registration && typeof input.registration === 'object' ? input.registration : {};
+    const members = (Array.isArray(changes.members) ? changes.members : []).map((member) => {
+        const before = registration.members.find((person) => nameKey(person.real_name) === nameKey(member?.real_name)) ?? null;
+        const nickname = text(member?.nickname, 60);
+        const sameNickname = before !== null && nickname === before.nickname;
+
+        return {
+            ...member,
+            program: member?.program || before?.program || '',
+            show_as: member?.show_as ?? (sameNickname ? before.show_as : (nickname ? 'nick' : 'real')),
+        };
+    });
+    const { errors, data } = validate({
+        team_name: changes.team_name,
+        contact_email: registration.contact_email,
+        wish: registration.wish,
+        comment: registration.comment,
+        members,
+        consent_privacy: true,
+        consent_names: true,
+    }, config, { organisers: true });
+    if (errors.length > 0) {
+        return json(422, { error: 'validation', fields: errors });
+    }
+
+    const updated = await updateRegistration(db, registration, data, config, deps);
+    const mailed = input.notify === false ? false : await sendMail(deps, env, config, teamMail('edited', updated, config));
+
+    return json(200, { registration: publicView(updated), mailed });
+}
+
+/**
+ * Corrects the contact address. With a mail, the team gets a new link to its registration there, because the old one
+ * went to the old address and only its hash is stored.
+ */
+async function changeEmail(input, registration, db, deps, env, config) {
+    const contact = text(input.contact_email, 200).toLowerCase();
+    if (!EMAIL.test(contact)) {
+        return json(422, { error: 'validation', fields: ['contact_email'] });
+    }
+
+    const notify = input.notify !== false;
+    const token = notify ? randomToken() : null;
+    await db.prepare('UPDATE registrations SET contact_email = ?, edit_token_hash = ?, updated_at = ? WHERE id = ?')
+        .bind(contact, token ? await sha256(token) : registration.edit_token_hash, deps.now, registration.id).run();
+
+    const updated = await findRegistration(db, 'id', registration.id);
+    const mailed = notify ? await sendMail(deps, env, config, teamMail('address', updated, config, token)) : false;
+
+    return json(200, { registration: publicView(updated), mailed });
+}
+
+/**
+ * Merges the registration `registration` into the registration `input.into`, for duplicates and for teams that join.
+ * The target keeps its place in the order of registration. People who are in both are kept once, from the target.
+ * The merged team keeps its seats on site as long as it needs no more than both teams had. Otherwise they are checked again.
+ */
+async function merge(input, source, db, deps, env, config) {
+    const target = await findRegistration(db, 'id', input.into ?? '');
+    if (!target || target.year !== config.year || target.id === source.id) {
+        return json(404, { error: 'not_found' });
+    }
+    if (['declined', 'cancelled'].includes(target.status)) {
+        return json(409, { error: 'not_active' });
+    }
+
+    const members = [...target.members];
+    source.members.forEach((member) => {
+        if (!members.some((person) => samePerson(person, member))) {
+            members.push(member);
+        }
+    });
+    if (members.length > config.teamSize[1]) {
+        return json(422, { error: 'too_many_people', people: members.length, max: config.teamSize[1] });
+    }
+
+    const teamName = text(input.team_name, 80) || target.team_name;
+    const contact = [target.contact_email, source.contact_email].includes(input.contact_email) ? input.contact_email : target.contact_email;
+    const onsite = members.filter((member) => !member.remote).length;
+    const held = [target, source].filter((registration) => registration.placement === 'onsite').reduce((sum, registration) => sum + registration.onsite_people, 0);
+    const placement = onsite > 0 && onsite <= held ? "'onsite'" : PLACEMENT_SQL;
+    const wish = [target.wish, source.wish].find((value) => value !== 'remote') ?? 'remote';
+    const status = [target.status, source.status].includes('confirmed') ? 'confirmed' : target.status;
+    const programs = config.programs.filter((program) => members.some((member) => member.program === program));
+    const comment = [target.comment, source.comment].filter(Boolean).join('\n\n').slice(0, 2000);
+    const notify = input.notify !== false;
+    const token = notify ? randomToken() : null;
+
+    // The source goes first, so that its seats are free when the placement of the merged team is checked.
+    await db.batch([
+        db.prepare('DELETE FROM members WHERE registration_id = ?').bind(source.id),
+        db.prepare('DELETE FROM registrations WHERE id = ?').bind(source.id),
+        db.prepare(`UPDATE registrations SET team_name = ?6, contact_email = ?7, programs = ?8, wish = ?1, people = ?11, onsite_people = ?2,
+                comment = ?9, placement = ${placement}, status = ?12, edit_token_hash = ?13, updated_at = ?10 WHERE id = ?5`)
+            .bind(wish, onsite, config.capacity, config.year, target.id, teamName, contact, JSON.stringify(programs), comment, deps.now,
+                members.length, status, token ? await sha256(token) : target.edit_token_hash),
+        db.prepare('DELETE FROM members WHERE registration_id = ?').bind(target.id),
+        ...memberStatements(db, target.id, members),
+    ]);
+
+    const merged = await findRegistration(db, 'id', target.id);
+    let mailed = false;
+    if (notify) {
+        mailed = await sendMail(deps, env, config, teamMail('merged', merged, config, token));
+        // The other contacts hear who manages the registration now.
+        for (const address of new Set([target.contact_email, source.contact_email])) {
+            if (address !== merged.contact_email) {
+                await sendMail(deps, env, config, { ...teamMail('merged_info', merged, config), to: address });
+            }
+        }
+    }
+
+    return json(200, { registration: publicView(merged), mailed });
+}
+
+const csvCell =(value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
 /**
  * `people` lists every person with real name for the organisers, for example for the security service.
