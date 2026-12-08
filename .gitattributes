@@ -42,6 +42,7 @@
 
 .github/ export-ignore
 tests/ export-ignore
+scripts/ export-ignore
 CHANGELOG.md export-ignore
 CONTRIBUTING.md export-ignore
 LICENSE.md export-ignore

@@ -17,7 +17,10 @@ composer test          # Pint, PHPStan level 9 and Pest
 composer lint:fix      # apply Pint formatting
 npm test               # Pages Function
 npm run test:browser   # Playwright
+composer update-sites -- vX.Y.Z   # after a release: one pull request per site with package and workflow
 ```
+
+Engine releases reach the sites through `composer update-sites`, not Dependabot, which ignores the engine in the sites.
 
 ## Layout
 
