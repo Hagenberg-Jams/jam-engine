@@ -41,6 +41,14 @@ class Rooms
         return JamSchedule::parse($jam['startdate'] ?? null);
     }
 
+    /** Whether teams can still choose. The menu links the page until then. */
+    public static function isOpen(): bool
+    {
+        $closes = self::closes();
+
+        return self::enabled() && ($closes === null || CarbonImmutable::now()->lessThanOrEqualTo($closes));
+    }
+
     /**
      * The rooms a year starts with.
      *

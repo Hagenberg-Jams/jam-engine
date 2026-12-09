@@ -91,14 +91,21 @@
             </li>
             @endif
 
-            {{-- 6) Upload page, while uploads are open --}}
+            {{-- 6) Room choice, until the teams can no longer choose --}}
+            @if(\HagenbergJams\JamEngine\Rooms::isOpen())
+            <li class="md:mx-2">
+                <x-navigation.navigation-link :item="NavigationItem::create('rooms', 'Rooms', 24)"/>
+            </li>
+            @endif
+
+            {{-- 7) Upload page, while uploads are open --}}
             @if(\HagenbergJams\JamEngine\Submission::isOpen())
             <li class="md:mx-2">
                 <x-navigation.navigation-link :item="NavigationItem::create('submit', 'Submit', 25)"/>
             </li>
             @endif
 
-            {{-- 7) Imprint --}}
+            {{-- 8) Imprint --}}
             <li class="md:mx-2">
                 <x-navigation.navigation-link :item="NavigationItem::create('imprint', 'Imprint', 30)"/>
             </li>
