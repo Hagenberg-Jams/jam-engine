@@ -115,3 +115,37 @@ it('asks for the bot token without the fake server', function (): void {
     expect($process->getExitCode())->toBe(1)
         ->and($process->getOutput() . $process->getErrorOutput())->toContain('Set DISCORD_BOT_TOKEN and DISCORD_GUILD_ID');
 });
+
+it('gives one role to everyone in a list of an earlier year, and the alumni role to the teams when archiving', function (): void {
+    $member = fn(string $id, string $username): array => ['user' => ['id' => $id, 'username' => $username, 'global_name' => null], 'nick' => null, 'roles' => []];
+    [$site, $file] = discordSite([
+        'roles' => [['id' => '9', 'name' => 'Alumni', 'position' => 1]],
+        'members' => [$member('501', 'der.kek'), $member('502', 'pixelpete')],
+    ]);
+    file_put_contents("{$site}/alumni.csv", "Team,Discord
+Big Duck Energy,der.kek
+Big Duck Energy,aletob
+");
+
+    // Without a teams file for 2025: --role does not need the teams.
+    $run = runHyde($site, "jam:discord-roles --year=2025 --role=Alumni --csv={$site}/alumni.csv", ['JAM_DISCORD_FAKE' => $file]);
+    expect($run->getExitCode())->toBe(0, $run->getOutput() . $run->getErrorOutput())
+        ->and($run->getOutput())->toContain('1 assigned')->toContain('1 not found on the server')
+        ->and(discordState($file)['members'][0]['roles'])->toBe(['9']);
+
+    $missing = runHyde($site, "jam:discord-roles --role=Nope --csv={$site}/alumni.csv", ['JAM_DISCORD_FAKE' => $file]);
+    expect($missing->getExitCode())->toBe(1)->and($missing->getOutput() . $missing->getErrorOutput())->toContain('No role Nope on the server.');
+
+    runHyde($site, 'jam:discord-setup', ['JAM_DISCORD_FAKE' => $file]);
+    $state = discordState($file);
+    $pixel = array_column($state['roles'], 'id', 'name')['Pixel Pirates'];
+    $state['members'][1]['roles'] = [$pixel];
+    file_put_contents($file, json_encode($state));
+
+    $archive = runHyde($site, 'jam:discord-archive --force --alumni-role=Alumni', ['JAM_DISCORD_FAKE' => $file]);
+    $state = discordState($file);
+    expect($archive->getExitCode())->toBe(0, $archive->getOutput() . $archive->getErrorOutput())
+        ->and($archive->getOutput())->toContain('Give Alumni to pixelpete (pixelpete)')
+        ->and($state['members'][1]['roles'])->toBe(['9'])
+        ->and(array_column($state['roles'], 'name'))->toBe(['@everyone', 'Alumni']);
+});

@@ -12,7 +12,8 @@ use Throwable;
 /**
  * Gives each team of `_data/teams/{year}.yaml` a role, a text and a voice channel on Discord, in the category
  * `Teams {year}`. Everyone can use every team channel, the team moderates its own. A second run only adds what is
- * missing. At the end it lists an emoji per role for reaction roles, for example with MEE6.
+ * missing. With `discord.alumni_role`, the team roles are sorted right above that role. At the end it lists an emoji
+ * per role for reaction roles, for example with MEE6.
  *
  * @phpstan-import-type Overwrite from DiscordApi
  */
@@ -82,6 +83,8 @@ class DiscordSetupCommand extends DiscordCommand
                 }
                 $this->info('Done: ' . count($steps) . ' changes.');
             }
+
+            $this->sortRoles($api, $teams);
         } catch (Throwable $exception) {
             $this->error($exception->getMessage());
 
@@ -91,6 +94,29 @@ class DiscordSetupCommand extends DiscordCommand
         $this->reactionRoles($teams);
 
         return 0;
+    }
+
+    /**
+     * Puts the team roles right above the alumni role, so that the member list shows this year's teams first.
+     *
+     * @param array<int, string> $teams
+     */
+    protected function sortRoles(DiscordApi $api, array $teams): void
+    {
+        $alumni = $this->setting('alumni_role', '');
+        if ($alumni === '') {
+            return;
+        }
+
+        $positions = Planner::rolePositions($api->roles(), $teams, $alumni, $api->botPosition());
+        if ($positions === null) {
+            $this->warn("The team roles cannot be sorted above {$alumni}: drag the role of the bot higher in the server settings and run this again.");
+        } elseif ($positions !== []) {
+            $this->line(($this->dryRun() ? 'Would sort' : 'Sorting') . " the team roles above {$alumni}.");
+            if (!$this->dryRun()) {
+                $api->setRolePositions($positions);
+            }
+        }
     }
 
     /**

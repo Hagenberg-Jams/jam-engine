@@ -63,4 +63,21 @@ interface DiscordApi
     public function searchMembers(string $query): array;
 
     public function addMemberRole(string $userId, string $roleId): void;
+
+    /**
+     * Every member of the server.
+     *
+     * @return array<int, Member>
+     */
+    public function members(): array;
+
+    /**
+     * Moves roles: position 1 is just above @everyone.
+     *
+     * @param array<int, array{id: string, position: int}> $positions
+     */
+    public function setRolePositions(array $positions): void;
+
+    /** The position of the highest role of the bot: it can only move roles below it. */
+    public function botPosition(): int;
 }

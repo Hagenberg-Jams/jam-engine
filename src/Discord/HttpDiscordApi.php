@@ -89,8 +89,35 @@ class HttpDiscordApi implements DiscordApi
         $this->request('PUT', "guilds/{$this->guild}/members/{$userId}/roles/{$roleId}");
     }
 
+    public function members(): array
+    {
+        $members = [];
+        $after = '0';
+        do {
+            $page = array_map(self::member(...), $this->list($this->request('GET', "guilds/{$this->guild}/members?limit=1000&after={$after}")));
+            $members = [...$members, ...$page];
+            $after = $page === [] ? $after : $page[count($page) - 1]['user']['id'];
+        } while (count($page) === 1000);
+
+        return $members;
+    }
+
+    public function setRolePositions(array $positions): void
+    {
+        $this->request('PATCH', "guilds/{$this->guild}/roles", $positions);
+    }
+
+    public function botPosition(): int
+    {
+        $me = $this->request('GET', 'users/@me');
+        $member = self::member($this->request('GET', "guilds/{$this->guild}/members/" . self::string($me['id'] ?? '')));
+        $positions = array_column(array_filter($this->roles(), fn(array $role): bool => in_array($role['id'], $member['roles'], true)), 'position');
+
+        return $positions === [] ? 0 : max($positions);
+    }
+
     /**
-     * @param array<string, mixed>|null $body
+     * @param array<mixed>|null $body
      * @return array<mixed>
      */
     protected function request(string $method, string $path, ?array $body = null): array
@@ -117,7 +144,7 @@ class HttpDiscordApi implements DiscordApi
                 $message = is_string($data['message'] ?? null) ? $data['message'] : $response->getReasonPhrase();
                 $hint = match ($status) {
                     401 => ' Check DISCORD_BOT_TOKEN.',
-                    403 => ' The bot needs Manage Roles, Manage Channels and the permissions it gives the teams, and its role must be above the roles it changes.',
+                    403 => ' The bot needs Administrator, and its role must be above the roles it changes.',
                     404 => ' Check DISCORD_GUILD_ID and that the bot is on the server.',
                     default => '',
                 };

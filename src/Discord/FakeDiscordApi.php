@@ -27,6 +27,7 @@ class FakeDiscordApi implements DiscordApi
     protected array $log = [];
     protected string $guild = '1';
     protected int $nextId = 1000;
+    protected int $botPosition = 1000;
 
     public function __construct(protected string $file)
     {
@@ -41,6 +42,7 @@ class FakeDiscordApi implements DiscordApi
         $this->members = array_map(HttpDiscordApi::member(...), array_values(array_filter((array) ($data['members'] ?? []), 'is_array')));
         $this->log = array_values(array_map(fn(mixed $line): string => is_scalar($line) ? (string) $line : '', (array) ($data['log'] ?? [])));
         $this->nextId = is_numeric($data['next_id'] ?? null) ? (int) $data['next_id'] : 1000;
+        $this->botPosition = is_numeric($data['bot_position'] ?? null) ? (int) $data['bot_position'] : 1000;
 
         if (!in_array($this->guild, array_column($this->roles, 'id'), true)) {
             array_unshift($this->roles, ['id' => $this->guild, 'name' => '@everyone', 'position' => 0, 'managed' => false]);
@@ -64,6 +66,13 @@ class FakeDiscordApi implements DiscordApi
 
     public function createRole(array $data): array
     {
+        // Like Discord: a new role is at the bottom, just above @everyone, and the others move up.
+        foreach ($this->roles as $index => $existing) {
+            if ($existing['position'] >= 1) {
+                $this->roles[$index]['position']++;
+            }
+        }
+        $this->botPosition++;
         $role = HttpDiscordApi::role(['id' => $this->id(), 'position' => 1] + $data);
         $this->roles[] = $role;
         $this->save("create role {$role['name']}");
@@ -165,6 +174,28 @@ class FakeDiscordApi implements DiscordApi
         throw new RuntimeException("Unknown member {$userId}");
     }
 
+    public function members(): array
+    {
+        return $this->members;
+    }
+
+    public function setRolePositions(array $positions): void
+    {
+        foreach ($positions as $position) {
+            foreach ($this->roles as $index => $role) {
+                if ($role['id'] === $position['id']) {
+                    $this->roles[$index]['position'] = $position['position'];
+                }
+            }
+        }
+        $this->save('set role positions');
+    }
+
+    public function botPosition(): int
+    {
+        return $this->botPosition;
+    }
+
     protected function id(): string
     {
         return (string) $this->nextId++;
@@ -192,6 +223,7 @@ class FakeDiscordApi implements DiscordApi
         file_put_contents($this->file, json_encode([
             'guild_id' => $this->guild,
             'next_id' => $this->nextId,
+            'bot_position' => $this->botPosition,
             'channels' => $this->channels,
             'roles' => $this->roles,
             'members' => $this->members,

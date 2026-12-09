@@ -13,12 +13,14 @@ use Throwable;
  * After a jam: moves the text channels of the teams to the hidden category `Archive {year}`, and deletes the voice
  * channels, the team roles and the empty team categories. A new archive category takes the permissions of the newest
  * one there is. `--category` archives categories that jam:discord-setup did not create, for example of earlier years.
+ * With `discord.alumni_role`, the members of the teams get that role first, as a badge for former participants.
  */
 class DiscordArchiveCommand extends DiscordCommand
 {
     protected $signature = 'jam:discord-archive
                             {--year= : Year of the jam, default: the latest}
                             {--category=* : Names of the categories to archive, default: the team categories of the year}
+                            {--alumni-role= : The role the members of the teams get, default: discord.alumni_role}
                             {--dry-run : Only show what would change}
                             {--force : Do not ask before changing}';
 
@@ -57,9 +59,18 @@ class DiscordArchiveCommand extends DiscordCommand
                 return 1;
             }
 
-            $plan = Planner::archive($sources, $channels, $api->roles(), $api->guildId(), $archivePattern, $year, $keep);
+            $option = $this->option('alumni-role');
+            $alumni = is_string($option) && $option !== '' ? $option : $this->setting('alumni_role', '');
+            $members = $alumni !== '' ? $api->members() : [];
+
+            $plan = Planner::archive($sources, $channels, $api->roles(), $api->guildId(), $archivePattern, $year, $keep, $members, $alumni !== '' ? $alumni : null);
             foreach ($plan['missing'] as $missing) {
-                $this->warn("No category {$missing} on the server.");
+                $this->warn("No {$missing} on the server.");
+            }
+            if ($alumni !== '' && in_array("role {$alumni}", $plan['missing'], true)) {
+                $this->error("Create the role {$alumni} first, or give another one with --alumni-role.");
+
+                return 1;
             }
             if ($plan['steps'] === []) {
                 $this->info('Nothing to archive.');
@@ -99,6 +110,9 @@ class DiscordArchiveCommand extends DiscordCommand
                         break;
                     case 'delete_channel':
                         $api->deleteChannel($step['id'] ?? '');
+                        break;
+                    case 'add_role':
+                        $api->addMemberRole($step['id'] ?? '', $step['role'] ?? '');
                         break;
                     case 'delete_role':
                         $api->deleteRole($step['id'] ?? '');

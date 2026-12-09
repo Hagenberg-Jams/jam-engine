@@ -37,5 +37,5 @@ it('waits and tries again when Discord limits the rate', function (): void {
 it('explains what is wrong when Discord refuses', function (): void {
     $api = discordHttp([new Response(403, [], json_encode(['message' => 'Missing Permissions']))]);
 
-    expect(fn() => $api->deleteRole('7'))->toThrow(RuntimeException::class, 'failed with 403 (Missing Permissions). The bot needs Manage Roles');
+    expect(fn() => $api->deleteRole('7'))->toThrow(RuntimeException::class, 'failed with 403 (Missing Permissions). The bot needs Administrator');
 });

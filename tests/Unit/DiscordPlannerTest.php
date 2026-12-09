@@ -127,5 +127,56 @@ it('fills an existing archive category up to 50 channels, and reports missing ca
         'Create category Archive 2026 (2), hidden from @everyone',
         'Move #b to Archive 2026 (2)',
         'Delete the empty category Teams 2026',
-    ])->and($plan['missing'])->toBe(['Nope']);
+    ])->and($plan['missing'])->toBe(['category Nope']);
+});
+
+it('sorts the team roles right above the alumni role, without moving roles above the bot', function (): void {
+    $roles = [
+        discordRole('1', '@everyone'), discordRole('60', 'Hosts'), discordRole('50', 'Bot', true), discordRole('40', 'MEE6', true),
+        discordRole('30', 'Game Jam Alum'), discordRole('20', 'Pixel Pirates'), discordRole('21', 'Nocturnal Ducks'), discordRole('10', 'Server Booster', true),
+    ];
+    $positions = ['1' => 0, '60' => 23, '50' => 22, '40' => 21, '30' => 2, '20' => 1, '21' => 1, '10' => 1];
+    foreach ($roles as &$role) {
+        $role['position'] = $positions[$role['id']];
+    }
+    unset($role);
+
+    $sorted = Planner::rolePositions($roles, ['Pixel Pirates', 'Nocturnal Ducks'], 'Game Jam Alum', 22);
+
+    // Server Booster, Game Jam Alum, Nocturnal Ducks, Pixel Pirates (first team on top), MEE6.
+    expect($sorted)->toBe([
+        ['id' => '10', 'position' => 1],
+        ['id' => '30', 'position' => 2],
+        ['id' => '21', 'position' => 3],
+        ['id' => '20', 'position' => 4],
+        ['id' => '40', 'position' => 21],
+    ]);
+
+    foreach ($roles as &$role) {
+        foreach ($sorted as $change) {
+            $role['position'] = $change['id'] === $role['id'] ? $change['position'] : $role['position'];
+        }
+    }
+    unset($role);
+    expect(Planner::rolePositions($roles, ['Pixel Pirates', 'Nocturnal Ducks'], 'Game Jam Alum', 22))->toBe([])
+        ->and(Planner::rolePositions($roles, ['Pixel Pirates'], 'Missing', 22))->toBe([])
+        ->and(Planner::rolePositions($roles, ['Pixel Pirates'], 'Game Jam Alum', 3))->toBeNull();
+});
+
+it('gives the members of the teams the alumni role before it deletes the team roles', function (): void {
+    $channels = [discordChannel('10', 'Team Channels', DiscordApi::CATEGORY), discordChannel('11', 'pixel-pirates', DiscordApi::TEXT, '10'), discordChannel('12', 'big-quack', DiscordApi::TEXT, '10')];
+    $roles = [discordRole('1', '@everyone'), discordRole('6', 'Pixel Pirates'), discordRole('7', 'Big Quack'), discordRole('9', 'Game Jam Alum')];
+    $member = fn(string $id, array $roles, ?string $nick = null): array => ['user' => ['id' => $id, 'username' => "user{$id}", 'global_name' => null], 'nick' => $nick, 'roles' => $roles];
+    $members = [$member('501', ['6'], 'Pete'), $member('502', ['6', '7']), $member('503', ['7', '9']), $member('504', [])];
+
+    $plan = Planner::archive(['Team Channels'], $channels, $roles, '1', 'Archive {year}', 2025, [], $members, 'Game Jam Alum');
+    $labels = array_column($plan['steps'], 'label');
+
+    expect(array_values(array_filter($labels, fn(string $label): bool => str_starts_with($label, 'Give'))))->toBe([
+        'Give Game Jam Alum to Pete (user501)',
+        'Give Game Jam Alum to user502 (user502)',
+    ])
+        ->and(array_search('Give Game Jam Alum to Pete (user501)', $labels, true))->toBeLessThan(array_search('Delete role Pixel Pirates', $labels, true))
+        ->and($plan['missing'])->toBe([])
+        ->and(Planner::archive(['Team Channels'], $channels, $roles, '1', 'Archive {year}', 2025, [], $members, 'Alumni')['missing'])->toBe(['role Alumni']);
 });

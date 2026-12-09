@@ -158,6 +158,9 @@ return [
         'hoist_roles' => false,
         // Role names that jam:discord-archive never deletes, even when a team channel has the same name.
         'keep_roles' => [],
+        // A role for former participants: jam:discord-archive gives it to the members of the teams before it deletes
+        // their roles, and jam:discord-setup sorts the team roles right above it. Empty: none.
+        'alumni_role' => '',
     ],
 
     'downloads' => [
