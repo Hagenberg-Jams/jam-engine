@@ -35,6 +35,7 @@ it('sets up a role and two channels per team, and changes nothing on a second ru
         ->and(array_column($state['channels'], 'name'))->toBe(['Teams 2026', 'pixel-pirates', 'Pixel Pirates', 'santas-reindeers', "Santa's Reindeers"])
         ->and(array_column($state['roles'], 'name'))->toBe(['@everyone', 'Pixel Pirates', "Santa's Reindeers"])
         ->and($state['roles'][1]['color'])->toBeGreaterThan(0)->not->toBe($state['roles'][2]['color'])
+        ->and($state['roles'][1]['hoist'])->toBeTrue()
         ->and($state['channels'][1]['parent_id'])->toBe($state['channels'][0]['id'])
         ->and($state['channels'][1]['permission_overwrites'][0]['id'])->toBe($state['roles'][1]['id'])
         ->and($run->getOutput())->toContain('Message 1:')->toContain("🇧  Santa's Reindeers");
@@ -84,6 +85,30 @@ it('gives people their team role by the Discord name of the registration', funct
 
     $again = runHyde($site, 'jam:discord-roles', ['JAM_DISCORD_FAKE' => $file]);
     expect($again->getOutput())->toContain('2 has the role');
+});
+
+it('reads several names in one entry, user ids and a CSV with semicolons', function (): void {
+    $member = fn(string $id, string $username, ?string $global = null): array => ['user' => ['id' => $id, 'username' => $username, 'global_name' => $global], 'nick' => null, 'roles' => []];
+    [$site, $file] = discordSite(['members' => [
+        $member('501', 'nexilon', 'Nexilon'),
+        $member('123456789012345678', 'marlor'),
+        $member('503', 'pete', 'Pete'),
+    ]]);
+    runHyde($site, 'jam:discord-setup', ['JAM_DISCORD_FAKE' => $file]);
+    file_put_contents("{$site}/people.csv", implode("\n", [
+        'Team name;Discord username;Status',
+        'Pixel Pirates;Nexilon / nexilon;confirmed',
+        'Pixel Pirates;Marlor - 123456789012345678;confirmed',
+        "Santa's Reindeers;Pete (unknown_handle);pending",
+        "Santa's Reindeers;Ghost / ghost;pending",
+        "Santa's Reindeers;pete;declined",
+    ]));
+
+    $run = runHyde($site, "jam:discord-roles --csv={$site}/people.csv", ['JAM_DISCORD_FAKE' => $file]);
+    $roles = array_column(discordState($file)['roles'], 'id', 'name');
+    expect($run->getExitCode())->toBe(0, $run->getOutput() . $run->getErrorOutput())
+        ->and($run->getOutput())->toContain('3 assigned')->toContain('1 not found on the server')->toContain('marlor')
+        ->and(array_column(discordState($file)['members'], 'roles'))->toBe([[$roles['Pixel Pirates']], [$roles['Pixel Pirates']], [$roles["Santa's Reindeers"]]]);
 });
 
 it('archives the team channels of a year and deletes voice channels and roles', function (): void {

@@ -12,9 +12,9 @@ function discordChannel(string $id, string $name, int $type, ?string $parent = n
     return ['id' => $id, 'name' => $name, 'type' => $type, 'parent_id' => $parent, 'position' => (int) $id, 'permission_overwrites' => $overwrites];
 }
 
-function discordRole(string $id, string $name, bool $managed = false, int $color = 0): array
+function discordRole(string $id, string $name, bool $managed = false, int $color = 0, bool $hoist = true): array
 {
-    return ['id' => $id, 'name' => $name, 'position' => 1, 'managed' => $managed, 'color' => $color];
+    return ['id' => $id, 'name' => $name, 'position' => 1, 'managed' => $managed, 'color' => $color, 'hoist' => $hoist];
 }
 
 it('names channels and roles of a team so that Discord keeps them as they are', function (): void {
@@ -27,6 +27,15 @@ it('names channels and roles of a team so that Discord keeps them as they are', 
         ->and(Names::categoryYear('Archive 2024', 'Archive {year}'))->toBe(2024)
         ->and(Names::categoryYear('Archive', 'Archive {year}'))->toBeNull()
         ->and(Names::discord(' @Pixel.Pete#1234 '))->toBe('pixel.pete')
+        ->and(Names::discordCandidates('Nexilon / nexilon'))->toBe(['nexilon / nexilon', 'nexilon'])
+        ->and(Names::discordCandidates('Pete (@pixelpete)'))->toBe(['pete (@pixelpete)', 'pete', 'pixelpete'])
+        ->and(Names::discordCandidates('Marlor - 123456789012345678'))->toBe(['marlor - 123456789012345678', 'marlor', '123456789012345678'])
+        ->and(Names::discordCandidates('https://discord.com/users/123456789012345678'))->toContain('123456789012345678')
+        ->and(Names::discordCandidates('Username: pixel_pete | Display name: Pete'))->toBe(['pixel_pete | display name: pete', 'pixel_pete', 'pete'])
+        ->and(Names::discordCandidates('pixelpete#0'))->toBe(['pixelpete'])
+        ->and(Names::discordCandidates(' / '))->toBe([])
+        ->and(Names::isUserId('123456789012345678'))->toBeTrue()
+        ->and(Names::isUserId('1234'))->toBeFalse()
         ->and(Names::emoji(0))->toBe('🇦')
         ->and(Names::emoji(25))->toBe('🇿');
 });
@@ -35,11 +44,11 @@ it('plans a category, a role and two channels for each team on an empty server',
     $steps = Planner::setup(['Pixel Pirates', 'Nocturnal Ducks'], [], [discordRole('1', '@everyone')], 'Teams {year}', 2026);
 
     expect(array_column($steps, 'label'))->toBe([
-        sprintf('Create role Pixel Pirates in #%06X', Names::color(0)),
+        sprintf('Create role Pixel Pirates in #%06X (shown separately)', Names::color(0)),
         'Create category Teams 2026',
         'Create #pixel-pirates in Teams 2026',
         'Create voice channel Pixel Pirates in Teams 2026',
-        sprintf('Create role Nocturnal Ducks in #%06X', Names::color(1)),
+        sprintf('Create role Nocturnal Ducks in #%06X (shown separately)', Names::color(1)),
         'Create #nocturnal-ducks in Teams 2026',
         'Create voice channel Nocturnal Ducks in Teams 2026',
     ])
@@ -195,5 +204,10 @@ it('gives each team role a color of its own, or goes round the colors of the con
     ];
     $steps = Planner::setup(['Pixel Pirates'], $channels, [discordRole('20', 'Pixel Pirates')], 'Teams {year}', 2026, palette: ['#ABCDEF']);
 
-    expect($steps)->toBe([['action' => 'color', 'label' => 'Color role Pixel Pirates #ABCDEF', 'name' => 'Pixel Pirates', 'id' => '20', 'color' => 0xABCDEF]]);
+    expect($steps)->toBe([['action' => 'update_role', 'label' => 'Role Pixel Pirates: color it #ABCDEF', 'name' => 'Pixel Pirates', 'id' => '20', 'color' => 0xABCDEF]]);
+
+    $roles = [discordRole('20', 'Pixel Pirates', color: 0x123456, hoist: false)];
+    expect(Planner::setup(['Pixel Pirates'], $channels, $roles, 'Teams {year}', 2026))
+        ->toBe([['action' => 'update_role', 'label' => 'Role Pixel Pirates: show it separately', 'name' => 'Pixel Pirates', 'id' => '20', 'hoist' => true]])
+        ->and(Planner::setup(['Pixel Pirates'], $channels, $roles, 'Teams {year}', 2026, hoist: false))->toBe([]);
 });
