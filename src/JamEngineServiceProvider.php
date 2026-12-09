@@ -18,6 +18,9 @@ use HagenbergJams\JamEngine\Commands\AddSponsorCommand;
 use HagenbergJams\JamEngine\Commands\CheckLinksCommand;
 use HagenbergJams\JamEngine\Commands\ConvertImagesCommand;
 use HagenbergJams\JamEngine\Commands\CreateJamCommand;
+use HagenbergJams\JamEngine\Commands\DiscordArchiveCommand;
+use HagenbergJams\JamEngine\Commands\DiscordRolesCommand;
+use HagenbergJams\JamEngine\Commands\DiscordSetupCommand;
 use HagenbergJams\JamEngine\Commands\FetchSubmissionsCommand;
 use HagenbergJams\JamEngine\Commands\MigrateDataCommand;
 use HagenbergJams\JamEngine\Commands\PrintProjectSheetsCommand;
@@ -75,6 +78,9 @@ class JamEngineServiceProvider extends ServiceProvider
                 CheckLinksCommand::class,
                 ConvertImagesCommand::class,
                 CreateJamCommand::class,
+                DiscordArchiveCommand::class,
+                DiscordRolesCommand::class,
+                DiscordSetupCommand::class,
                 FetchSubmissionsCommand::class,
                 MigrateDataCommand::class,
                 PrintProjectSheetsCommand::class,

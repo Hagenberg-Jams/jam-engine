@@ -148,6 +148,18 @@ return [
         ],
     ],
 
+    // The Discord server of the jam, for jam:discord-setup, jam:discord-roles and jam:discord-archive, see the README of the engine.
+    // The bot token and the server id go into .env: DISCORD_BOT_TOKEN and DISCORD_GUILD_ID.
+    'discord' => [
+        // The category of the team channels, and the hidden one they are archived to after the jam.
+        'teams_category' => 'Teams {year}',
+        'archive_category' => 'Archive {year}',
+        // Whether the member list shows the teams separately.
+        'hoist_roles' => false,
+        // Role names that jam:discord-archive never deletes, even when a team channel has the same name.
+        'keep_roles' => [],
+    ],
+
     'downloads' => [
         // When set, download links use {base_url}/{path}/{year}/{file}.
         'base_url' => null,
