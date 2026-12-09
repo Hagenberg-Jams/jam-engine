@@ -81,13 +81,13 @@ class Rooms
     /**
      * The teams of the upload page from `_data/teams/{year}.yaml`, with the people each team has on site (`people`).
      * Without `people`, the function takes them from the registration of the team. Without the file (null), the
-     * function takes the confirmed registrations on site.
+     * function takes the confirmed registrations on site. Default year: the jam of the registration form.
      *
      * @return array<int, array{name: string, slug: string, people: int|null}>|null
      */
-    public static function teams(): ?array
+    public static function teams(?int $year = null): ?array
     {
-        $file = base_path('_data/teams/' . self::year() . '.yaml');
+        $file = base_path('_data/teams/' . ($year ?? self::year()) . '.yaml');
         if (!is_file($file)) {
             return null;
         }

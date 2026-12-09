@@ -212,6 +212,38 @@ php hyde jam:add-project --submission=the-awesomes      # one project from the f
 
 `jam:add-project --submission=<team>` takes name, team, members, description and controls from the README, the first screenshot as header image, all screenshots for the gallery, and the ZIP files with their platform. It only asks for what is not in the README, for example the number of players and the awards.
 
+## Discord
+
+Three commands set up the Discord server of a jam from `_data/teams/YYYY.yaml`, the list of the upload page and the rooms.
+
+```bash
+php hyde jam:discord-setup --dry-run      # what would change
+php hyde jam:discord-setup                # a role, a text and a voice channel per team
+php hyde jam:discord-roles                # gives people their team role, from _input/registrations-YYYY.csv
+php hyde jam:discord-archive              # after the jam: archive the team channels
+```
+
+- **Setup:** Each team gets a role with its name, `#<slug>` and a voice channel with its name in the category `Teams YYYY` (a second one, `Teams YYYY (2)`, after 25 teams: a category holds 50 channels). Everyone can see, write and talk in every team channel. The team moderates its own: it deletes and pins messages, mutes, deafens and disconnects people in its voice channel, and with Manage Permissions it can shut a single person out of its channels. A second run only adds what is missing, so run it again when teams are added. Renamed teams get new channels, so do not rename a team once its channels exist. At the end the command lists an emoji per role (🇦, 🇧, …) in blocks of at most 20, the limit of reactions on a message, for reaction roles in a bot such as MEE6.
+- **Roles:** Export the CSV on the admin page of the registrations and save it as `_input/registrations-YYYY.csv` (`_input/` stays out of the repo, the file holds real names). The command looks up each Discord name on the server, by username or else by display name or nickname, and gives the person the role of the team, matched by its slug. It skips cancelled registrations. It reports people who are not on the server (yet), names that fit several members, and teams that are not in the list. Run it again once more people have joined. `--csv=<file>` reads another file.
+- **Archive:** It moves the text channels of `Teams YYYY` to the category `Archive YYYY`, synced with its permissions, and deletes the voice channels, the team roles and the empty category. A missing archive category takes the permissions of the newest `Archive …` category there is, so it is hidden the same way; without one, it is hidden from @everyone. A role counts as a team role when its name is the name of one of the channels. Bot roles, roles in the permissions of the categories and `discord.keep_roles` stay. `--category="<name>"` archives other categories, for example of a year before these commands, with `--year` for the archive. It always shows its changes and asks first, unless `--force`.
+- `--year` takes another jam than the latest, `--dry-run` only shows the changes.
+
+```php
+'discord' => [
+    'teams_category' => 'Teams {year}',
+    'archive_category' => 'Archive {year}',
+    'hoist_roles' => false,            // show the teams separately in the member list
+    'keep_roles' => ['Orga'],          // never deleted by jam:discord-archive
+],
+```
+
+### Discord setup
+
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications), and under **Bot** turn on **Server Members Intent**: `jam:discord-roles` searches the members with it.
+2. Invite the bot with the scope `bot` and the permissions Manage Roles, Manage Channels, View Channels, and the ones it gives the teams, because Discord only lets it grant what it has: Manage Messages, Pin Messages, Mute Members, Deafen Members and Move Members (`https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=2251800111490064`).
+3. In the server settings, drag the role of the bot above the team roles. A bot for reaction roles needs its role above them as well.
+4. Put `DISCORD_BOT_TOKEN` (Bot, Reset Token) and `DISCORD_GUILD_ID` (right click on the server with developer mode on, Copy Server ID) into the `.env` of the site.
+
 ## Deployment
 
 Sites use the reusable workflow with a short workflow file of their own:
@@ -269,7 +301,7 @@ Do not merge engine updates into a site from one week before its jam until the e
 
 ## Commands
 
-`jam:create-jam`, `jam:topic-release`, `jam:add-project`, `jam:fetch-submissions`, `jam:add-sponsor`, `jam:remove-sponsor`, `jam:validate`, `jam:check-links`, `jam:migrate-data`, `jam:print`, `jam:sync-r2`, `jam:update-checksums` and `jam:convert-images`.
+`jam:create-jam`, `jam:topic-release`, `jam:add-project`, `jam:fetch-submissions`, `jam:discord-setup`, `jam:discord-roles`, `jam:discord-archive`, `jam:add-sponsor`, `jam:remove-sponsor`, `jam:validate`, `jam:check-links`, `jam:migrate-data`, `jam:print`, `jam:sync-r2`, `jam:update-checksums` and `jam:convert-images`.
 
 ## Development
 
