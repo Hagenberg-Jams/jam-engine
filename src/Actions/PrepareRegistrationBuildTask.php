@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HagenbergJams\JamEngine\Actions;
 
 use HagenbergJams\JamEngine\Registration;
+use HagenbergJams\JamEngine\Rooms;
 use Hyde\Framework\Features\BuildTasks\PostBuildTask;
 
 /**
@@ -28,6 +29,13 @@ class PrepareRegistrationBuildTask extends PostBuildTask
         'admin/export.js',
     ];
 
+    /** Function files of the room choice, which uses the database of the registration. */
+    protected const ROOM_FILES = [
+        '_rooms-logic.js',
+        'rooms/index.js',
+        'admin/rooms.js',
+    ];
+
     public function handle(): void
     {
         $target = base_path('functions/api');
@@ -35,7 +43,7 @@ class PrepareRegistrationBuildTask extends PostBuildTask
         if (!Registration::enabled()) {
             // Remove the files of an earlier build, so a disabled form cannot be reached.
             // The upload page, which runs after this task, brings back the admin files it shares.
-            foreach ([...array_diff(self::FILES, ['_shared.js']), '_registration-config.json', '_access-config.json'] as $file) {
+            foreach ([...array_diff(self::FILES, ['_shared.js']), ...self::ROOM_FILES, '_registration-config.json', '_rooms-config.json', '_access-config.json'] as $file) {
                 if (is_file("{$target}/{$file}")) {
                     unlink("{$target}/{$file}");
                 }
@@ -48,7 +56,16 @@ class PrepareRegistrationBuildTask extends PostBuildTask
 
         $source = dirname(__DIR__, 2) . '/resources/functions/api';
 
-        foreach (self::FILES as $file) {
+        $rooms = Rooms::enabled();
+        foreach ([...self::FILES, ...self::ROOM_FILES] as $file) {
+            if (!$rooms && in_array($file, self::ROOM_FILES, true)) {
+                if (is_file("{$target}/{$file}")) {
+                    unlink("{$target}/{$file}");
+                }
+
+                continue;
+            }
+
             if (!is_dir(dirname("{$target}/{$file}"))) {
                 mkdir(dirname("{$target}/{$file}"), 0755, true);
             }
@@ -64,7 +81,16 @@ class PrepareRegistrationBuildTask extends PostBuildTask
             json_encode(Registration::functionConfig(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
         );
 
-        $this->removeFromSitemap(['admin/registrations', 'register/edit']);
+        if ($rooms) {
+            file_put_contents(
+                "{$target}/_rooms-config.json",
+                json_encode(Rooms::functionConfig(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
+            );
+        } elseif (is_file("{$target}/_rooms-config.json")) {
+            unlink("{$target}/_rooms-config.json");
+        }
+
+        $this->removeFromSitemap(['admin/registrations', 'register/edit', 'rooms', 'admin/rooms']);
     }
 
     /** @param array<string> $paths */

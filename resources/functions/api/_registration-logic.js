@@ -16,7 +16,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const text =(value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
-function randomToken() {
+export function randomToken() {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
 
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -202,7 +202,9 @@ export function teamMail(event, registration, config, token) {
         + 'change it while the registration is open, or cancel it.';
     const bodies = {
         received: `Thank you for registering for the ${config.siteName} ${config.year}. We will confirm your registration soon.\n\n${PLACEMENT_TEXT[registration.placement]}`,
-        confirmed: `Your registration for the ${config.siteName} ${config.year} is confirmed. ${PLACEMENT_TEXT[registration.placement]}${texts.confirmed ? `\n\n${texts.confirmed}` : ''}`,
+        confirmed: `Your registration for the ${config.siteName} ${config.year} is confirmed. ${PLACEMENT_TEXT[registration.placement]}${texts.confirmed ? `\n\n${texts.confirmed}` : ''}`
+            + (config.rooms && token ? `\n\nSo that everyone knows where to set up, please choose a room for your team before the jam starts:\n${config.siteUrl}/rooms#${token}`
+                + '\n\nThe links in this mail replace the link from your first mail, which no longer works.' : ''),
         declined: `Unfortunately, we cannot accept your registration for the ${config.siteName} ${config.year}.${texts.declined ? `\n\n${texts.declined}` : ''}`,
         placement: `Your participation in the ${config.siteName} ${config.year} has changed. ${PLACEMENT_TEXT[registration.placement]}`,
         cancelled: `Your registration for the ${config.siteName} ${config.year} is cancelled. If this was a mistake, please reply to this mail.`,
@@ -548,7 +550,14 @@ export async function handleAdminAction(request, env, deps, config) {
         .bind(status, placement, deps.now, registration.id).run();
 
     const updated = { ...registration, status, placement };
-    const mailed = input.notify === false ? false : await sendMail(deps, env, config, teamMail(changes.mail, updated, config));
+    // With the room choice, a confirmed team on site gets a new private link for it. Only hashes are stored, so the
+    // link is new, and it replaces the old one only when the mail went out.
+    const token = config.rooms && input.notify !== false && changes.mail === 'confirmed' && placement === 'onsite' && registration.onsite_people > 0
+        ? randomToken() : undefined;
+    const mailed = input.notify === false ? false : await sendMail(deps, env, config, teamMail(changes.mail, updated, config, token));
+    if (mailed && token) {
+        await db.prepare('UPDATE registrations SET edit_token_hash = ? WHERE id = ?').bind(await sha256(token), registration.id).run();
+    }
 
     return json(200, { registration: publicView(updated), mailed });
 }

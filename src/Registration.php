@@ -82,6 +82,8 @@ class Registration
             'from' => self::string($form['from'] ?? ''),
             'replyTo' => self::string(config('jam.email')),
             'purgeAfter' => self::purgeAfter($year)->toIso8601String(),
+            // The confirmation mails of teams on site link to the room choice.
+            'rooms' => Rooms::enabled(),
             'access' => [
                 'team' => self::string($access['team'] ?? ''),
                 'aud' => self::string($access['aud'] ?? ''),

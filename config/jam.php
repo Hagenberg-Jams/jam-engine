@@ -132,6 +132,22 @@ return [
         ],
     ],
 
+    // Rooms on site at /rooms, where confirmed teams on site choose their room before the jam, see the README of the engine.
+    // It needs the registration form. Organisers manage the rooms and teams at /admin/rooms.
+    'rooms' => [
+        'enabled' => false,
+        // From this time on, only organisers can move teams. Empty: the start of the jam.
+        'closes' => '',
+        // Teams per room for rooms that do not set max_teams.
+        'max_teams' => 4,
+        // The rooms an empty year starts with, each with name, features, seats and optionally max_teams.
+        // Afterwards, the rooms are managed on the admin page, and changes here have no effect.
+        'list' => [],
+        'texts' => [
+            'intro' => '',
+        ],
+    ],
+
     'downloads' => [
         // When set, download links use {base_url}/{path}/{year}/{file}.
         'base_url' => null,

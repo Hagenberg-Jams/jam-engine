@@ -97,3 +97,24 @@ function deployedContains(string $site, string $needle): bool
 
     return false;
 }
+
+/** Turns on the registration form of the animation fixture, instead of its external link. */
+function withRegistrationForm(array $form = []): callable
+{
+    return function (string $site) use ($form): void {
+        $config = (string) file_get_contents("{$site}/config/jam.php");
+        $settings = var_export(array_replace_recursive([
+            'enabled' => true,
+            'team_size' => [1, 4],
+            'onsite_capacity' => 20,
+            'fields' => ['discord' => true, 'programs' => true],
+            'programs' => ['Digital Arts', 'Media Technology'],
+            'notify' => ['orga@example.test'],
+            'from' => 'noreply@example.test',
+            'turnstile_site_key' => '0xTESTKEY',
+            'access' => ['team' => 'jams', 'aud' => 'aud-tag'],
+        ], $form), true);
+        $config = str_replace("'url' => 'https://example.test/register',", "'url' => '', 'form' => {$settings},", $config);
+        file_put_contents("{$site}/config/jam.php", $config);
+    };
+}

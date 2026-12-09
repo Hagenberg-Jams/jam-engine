@@ -134,6 +134,30 @@ The workflow then creates one D1 database for production and one for previews, a
 
 To run the functions locally, use a short storage path on Windows, for example `npx wrangler pages dev _site --d1 JAM_DB --persist-to C:/tmp/jam`. Long paths make the local database fail.
 
+## Rooms
+
+With `rooms.enabled` and the registration form, confirmed teams on site choose their room before the jam at `/rooms`, so that everyone knows where to set up. Organisers manage rooms and teams at `/admin/rooms`.
+
+```php
+'rooms' => [
+    'enabled' => true,
+    'closes' => '',                    // empty: the start of the jam; afterwards only organisers move teams
+    'max_teams' => 4,                  // for rooms without max_teams
+    'list' => [                        // the rooms an empty year starts with
+        ['name' => 'GST', 'features' => 'Computers, graphic tablets', 'seats' => 25],
+        ['name' => 'DMS', 'features' => 'Computers', 'seats' => 6, 'max_teams' => 1],
+    ],
+    'texts' => ['intro' => ''],
+],
+```
+
+- **Rooms:** They live in the database. The first time the page loads, a year without rooms gets the rooms of `list`. After that, organisers add, change and delete rooms on the admin page, and `list` has no effect. Deleting every room fills the year from `list` again.
+- **Teams:** The teams of the upload page: `_data/teams/YYYY.yaml` with `people`, the number of people of a team on site, or else the confirmed registrations placed on site. A team in the file without `people` takes the people on site of its registration, a team with `people: 0` takes part remotely and gets no room. Choices are stored by the slug of the team name, so a renamed team chooses again. Only people on site count. A room takes a team while it has fewer teams than `max_teams` and enough free seats. The check and the choice are one statement, so two teams cannot take the last seats at once. Teams that are declined or moved to remote later drop out, and their seats are free again.
+- **Choosing:** Like on the upload page, anyone of a team picks the team from the list and books a room, so it does not depend on the contact. The browser remembers the team. Anyone could book for another team, as with uploads; organisers fix that on the admin page.
+- **Links (optional):** The private link of a registration opens the page with the team chosen (`/rooms#token`). When rooms are on, confirming a team on site mails it a new link to `/rooms` and to its registration, which replaces the link of the first mail. The admin page mails the link to one team or to every team without a room. A link is only replaced when its mail went out.
+- **Organisers:** On the admin page, organisers move any team into any room, also into a full one, and see overbooked rooms. The page prints as a list of the rooms and their teams.
+- No setup is needed beyond the registration form: the workflow applies the migration of the rooms.
+
 ## Upload page
 
 With `submission.enabled`, a site gets a page at `/submit`, where teams upload their project at the end of the jam. Teams choose their team, enter the upload code from the announcement and upload:
@@ -156,7 +180,7 @@ README and screenshots are needed with the first upload of a team. Later uploads
 ],
 ```
 
-- **Teams:** `_data/teams/YYYY.yaml` with a list of team names, for example `- The Awesomes`. A file without names offers no team yet. Without the file, the page offers the confirmed registrations of the registration form. Do not rename a team after its first upload: its folder in the bucket follows the name.
+- **Teams:** `_data/teams/YYYY.yaml` with a list of team names, for example `- The Awesomes`, or entries like `- name: The Awesomes` with `people: 4` for the room choice. A file without names offers no team yet. Without the file, the page offers the confirmed registrations of the registration form. Do not rename a team after its first upload: its folder in the bucket follows the name.
 - **Categories:** with `categories` in `_data/jams/YYYY.yaml`, a team chooses one of them with its first upload, and may change it later. The awards are then given in each category: `winner: <key>` on a project shows the name of its category as the award, next to the awards of `config/jam.php`. The year page gets a filter for each category its projects use, and the project page shows it. Names and descriptions can be changed at any time; keep the `key`, because uploads and projects refer to it.
 
   ```yaml
