@@ -38,10 +38,32 @@ it('builds the room choice, its admin page and its functions', function (): void
         ->and($registration['rooms'])->toBeTrue()
         ->and($config)->toMatchArray(['year' => 2026, 'active' => true, 'from' => 'noreply@example.test'])
         ->and($config['closes'])->toStartWith('2026-11-21T09:00:00')
+        ->and($config['teams'])->toBeNull()
         ->and($config['defaults'])->toBe([
             ['name' => 'GST', 'features' => 'Computers, graphic tablets', 'seats' => 25, 'max_teams' => 4],
             ['name' => 'DMS', 'features' => 'Computers', 'seats' => 6, 'max_teams' => 1],
         ]);
+});
+
+it('takes the teams and their people on site from the list of the upload page', function (): void {
+    $site = buildSite('animation', now: '2026-11-18T12:00:00+01:00', prepare: function (string $site): void {
+        withRooms()($site);
+        mkdir("{$site}/_data/teams", 0755, true);
+        file_put_contents("{$site}/_data/teams/2026.yaml", "teams:
+  - name: Die Pixel-Piraten!
+    people: 4
+  - name: Remote Team
+    people: 0
+  - Only A Name
+");
+    });
+    $rooms = json_decode((string) file_get_contents("{$site}/functions/api/_rooms-config.json"), true);
+
+    expect($rooms['teams'])->toBe([
+        ['name' => 'Die Pixel-Piraten!', 'slug' => 'die-pixel-piraten', 'people' => 4],
+        ['name' => 'Remote Team', 'slug' => 'remote-team', 'people' => 0],
+        ['name' => 'Only A Name', 'slug' => 'only-a-name', 'people' => null],
+    ]);
 });
 
 it('closes the room choice at the time in the config', function (): void {

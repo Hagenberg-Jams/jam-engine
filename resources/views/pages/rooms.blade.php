@@ -29,8 +29,12 @@
         <div id="rooms-message" class="hidden rounded-lg p-6 text-lg mb-8" role="status" aria-live="polite"></div>
 
         <div id="rooms-signin" class="hidden rounded-lg bg-gray-100 dark:bg-gray-800 p-6 mb-8">
-            To choose a room for your team, open the link in the mail that confirmed your registration. Your team needs to be confirmed and take part on site.
-            Lost the mail? Write to <a class="text-primary-600 dark:text-primary-400 underline" href="mailto:{{ config('jam.email') }}">{{ config('jam.email') }}</a>.
+            <label for="team-select" class="block font-semibold mb-2">Your team</label>
+            <select id="team-select" class="w-full max-w-xl rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2">
+                <option value="">Choose your team…</option>
+            </select>
+            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Anyone of your team can choose the room. Only confirmed teams on site are in the list.
+                Your team is missing? Write to <a class="text-primary-600 dark:text-primary-400 underline" href="mailto:{{ config('jam.email') }}">{{ config('jam.email') }}</a>.</p>
         </div>
 
         <div id="team-panel" class="hidden rounded-lg border-2 border-primary-600 p-6 mb-8 flex flex-wrap gap-4 items-center justify-between">
@@ -39,7 +43,10 @@
                 <p id="team-name" class="text-2xl font-bold"></p>
                 <p id="team-room" class="text-lg"></p>
             </div>
-            <button type="button" id="leave-room" class="hidden {{ $button }} border border-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">Leave this room</button>
+            <div class="flex flex-wrap gap-3">
+                <button type="button" id="leave-room" class="hidden {{ $button }} border border-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">Leave this room</button>
+                <button type="button" id="other-team" class="hidden {{ $button }} border border-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">Not your team?</button>
+            </div>
         </div>
 
         <div id="rooms" class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"><p>Loading…</p></div>
@@ -59,6 +66,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var roomsBox = document.getElementById('rooms');
     var message = document.getElementById('rooms-message');
     var leave = document.getElementById('leave-room');
+    var picker = document.getElementById('team-select');
+    var other = document.getElementById('other-team');
+    // Without a private link, the team chosen in the list, remembered in this browser.
+    var chosen = token ? '' : (localStorage.getItem('jam-rooms-team') || '');
     var state = null;
     var busy = false;
 
@@ -102,14 +113,16 @@ document.addEventListener('DOMContentLoaded', function () {
     function choose(room) {
         if (busy) { return; }
         busy = true;
-        request('POST', { room: room ? room.id : null }).then(function (result) {
+        request('POST', { team: token ? undefined : chosen, room: room ? room.id : null }).then(function (result) {
             busy = false;
             if (result.status >= 300) {
                 var problems = {
                     full: 'Someone was faster: this room no longer has space for your team. Please choose another one.',
                     closed: 'The room choice is closed. Please talk to the organisers on site.',
                     not_confirmed: 'Your registration is not confirmed yet.',
-                    remote: 'Your team takes part remotely, so it needs no room.'
+                    remote: 'Your team takes part remotely, so it needs no room.',
+                    not_found: 'Your team is not in the list anymore. Please reload the page.',
+                    not_listed: 'Your team is not in the list of teams on site. Please write to us.'
                 };
                 show(problems[result.data.error] || 'That did not work (' + result.status + '). Please try again.', 'error');
                 return load();
@@ -169,7 +182,28 @@ document.addEventListener('DOMContentLoaded', function () {
         return box;
     }
 
+    /** All teams on site, with their room, for the list. */
+    function allTeams() {
+        var teams = state.unassigned.map(function (item) { return { name: item.name, slug: item.slug, people: item.people, room: null }; });
+        state.rooms.forEach(function (room) {
+            room.teams.forEach(function (item) { teams.push({ name: item.name, slug: item.slug, people: item.people, room: room.id }); });
+        });
+        return teams.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); });
+    }
+
     function render() {
+        if (!token) {
+            var teams = allTeams();
+            var mine = teams.filter(function (item) { return item.slug === chosen; })[0];
+            state.team = mine ? { name: mine.name, slug: mine.slug, people: mine.people, room: mine.room, reason: null } : null;
+            picker.length = 1;
+            teams.forEach(function (item) {
+                var option = element('option', '', item.name);
+                option.value = item.slug;
+                picker.appendChild(option);
+            });
+            picker.value = mine ? mine.slug : '';
+        }
         var team = state.team;
         roomsBox.textContent = '';
         state.rooms.forEach(function (room) { roomsBox.appendChild(card(room)); });
@@ -182,13 +216,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         document.getElementById('unassigned-box').classList.toggle('hidden', state.unassigned.length === 0);
 
-        document.getElementById('rooms-signin').classList.toggle('hidden', Boolean(team) || !state.open);
+        document.getElementById('rooms-signin').classList.toggle('hidden', Boolean(team) || !state.open || Boolean(token));
+        other.classList.toggle('hidden', !team || Boolean(token) || !state.open);
         document.getElementById('team-panel').classList.toggle('hidden', !team);
         if (team) {
             var room = state.rooms.filter(function (item) { return item.id === team.room; })[0];
             document.getElementById('team-name').textContent = team.name;
             document.getElementById('team-room').textContent = team.reason === 'not_confirmed' ? 'Your registration is not confirmed yet, so you cannot choose a room yet.'
                 : team.reason === 'remote' ? 'Your team takes part remotely, so it needs no room.'
+                : team.reason === 'not_listed' ? 'Your team is not in the list of teams on site yet. Please write to {{ config('jam.email') }}.'
                 : people(team.people) + ' on site · ' + (room ? 'Room: ' + room.name : 'No room yet: choose one below.');
             leave.classList.toggle('hidden', !room || !state.open);
         }
@@ -214,6 +250,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     leave.addEventListener('click', function () { hide(); choose(null); });
+    picker.addEventListener('change', function () {
+        chosen = picker.value;
+        localStorage.setItem('jam-rooms-team', chosen);
+        hide();
+        render();
+    });
+    other.addEventListener('click', function () {
+        chosen = '';
+        localStorage.removeItem('jam-rooms-team');
+        hide();
+        render();
+        picker.focus();
+    });
     load();
 });
 </script>

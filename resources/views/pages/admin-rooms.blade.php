@@ -13,7 +13,7 @@
 <section class="bg-primary-600 text-white py-12 print:py-2 print:bg-white print:text-black">
     <div class="container mx-auto px-4">
         <h1 class="text-3xl md:text-4xl font-bold mb-2">Rooms {{ $year }}</h1>
-        <p class="text-primary-200 print:hidden">Only organisers signed in through Cloudflare Access can see this page. Teams choose their room at <a class="underline" href="/rooms">/rooms</a> with the link from their mail.</p>
+        <p class="text-primary-200 print:hidden">Only organisers signed in through Cloudflare Access can see this page. Teams choose their room at <a class="underline" href="/rooms">/rooms</a>: anyone of a team picks the team from the list.</p>
     </div>
 </section>
 
@@ -26,7 +26,7 @@
             <button type="button" id="print" class="{{ $button }}">Print</button>
             <button type="button" id="mail-links" class="{{ $button }}"></button>
             <button type="button" id="mail-links-confirm" class="hidden {{ $button }} bg-primary-600 text-white hover:bg-primary-700">Yes, send the mails</button>
-            <span class="text-sm text-gray-600 dark:text-gray-400 w-full">A mail with a room link gives the team a new private link. Its older link stops working. Confirming a team on site sends the link too.</span>
+            <span class="text-sm text-gray-600 dark:text-gray-400 w-full">Optional: teams can choose without a link. A mail with a room link gives the contact a new private link, and the older link stops working. Confirming a team on site sends the link too.</span>
         </div>
 
         <div id="admin-status" class="rounded-lg p-4 mb-6 bg-gray-100 dark:bg-gray-800 print:hidden" role="status" aria-live="polite"></div>
@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', function () {
         validation: function (body) { return 'check ' + (body.fields || []).join(', '); },
         name_taken: function () { return 'there is already a room with this name'; },
         not_found: function () { return 'it no longer exists, reload the page'; },
-        not_eligible: function () { return 'the team is not confirmed on site'; }
+        no_registration: function () { return 'the team has no confirmed registration to mail'; }
     };
 
     function act(body) {
@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded', function () {
             option.selected = room !== null && item.id === room.id;
             move.appendChild(option);
         });
-        move.addEventListener('change', function () { act({ action: 'assign', registration: team.id, room: move.value === '' ? null : Number(move.value) }); });
+        move.addEventListener('change', function () { act({ action: 'assign', team: team.slug, room: move.value === '' ? null : Number(move.value) }); });
         row.appendChild(move);
 
         var link = element('button', '{{ $button }} print:hidden', 'Mail link');
@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', function () {
         link.title = 'Mails the team a new link to choose its room. Its older link stops working.';
         link.addEventListener('click', function () {
             link.disabled = true;
-            act({ action: 'link', registration: team.id }).then(mailed);
+            act({ action: 'link', team: team.slug }).then(mailed);
         });
         row.appendChild(link);
         return row;
@@ -225,8 +225,11 @@ document.addEventListener('DOMContentLoaded', function () {
             stat('on site, not confirmed yet', data.pending, data.pending > 0));
 
         statusBox.textContent = data.open
-            ? 'Teams can choose' + (data.closes ? ' until ' + when(data.closes) : '') + '. Only confirmed teams on site appear here.'
+            ? 'Teams can choose' + (data.closes ? ' until ' + when(data.closes) : '') + '.'
             : 'The room choice is closed for teams. You can still move teams here.';
+        statusBox.textContent += data.source === 'list'
+            ? ' Teams and their people on site come from _data/teams/' + data.year + '.yaml, like on the upload page.'
+            : ' Teams are the confirmed registrations on site.';
 
         mailLinks.textContent = 'Mail the room link to the ' + data.unassigned.length + (data.unassigned.length === 1 ? ' team' : ' teams') + ' without a room';
         mailLinks.disabled = data.unassigned.length === 0;

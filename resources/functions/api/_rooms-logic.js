@@ -1,8 +1,11 @@
 /**
- * Rooms on site: before the jam, every confirmed team on site chooses a room, so that everyone knows where to set up.
+ * Rooms on site: before the jam, every team on site chooses a room, so that everyone knows where to set up.
  *
  * The rooms are in the database of the registration form (`env.JAM_DB`), organisers manage them on the admin page.
- * An empty year starts with the rooms of the config. A team signs in with the private link of its registration.
+ * An empty year starts with the rooms of the config.
+ * The teams are the ones of the upload page: `_data/teams/YYYY.yaml` with the people on site of each team, or without
+ * the file the confirmed registrations on site. Anyone of a team chooses its team from the list, or opens the private
+ * link of its registration. Choices are stored by the slug of the team name.
  * A room holds as many teams as `max_teams` and as many people as `seats`. Only people on site count.
  * Organisers may put a team anywhere, also into a full room, and the admin page shows what is overbooked.
  */
@@ -10,8 +13,11 @@
 import { findRegistration, randomToken } from './_registration-logic.js';
 import { json, sendMail, sha256 } from './_shared.js';
 
-/** Teams that take a room: confirmed, on site, with someone on site. */
-const ELIGIBLE = "g.status = 'confirmed' AND g.placement = 'onsite' AND g.onsite_people > 0";
+/** "Die Pixel-Piraten!" → "die-pixel-piraten", like Str::slug in the engine. */
+export function slug(value) {
+    return String(value ?? '').replace(/ß/g, 'ss').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
@@ -20,6 +26,38 @@ export function isOpen(config, now) {
 }
 
 export const isEligible = (registration) => registration.status === 'confirmed' && registration.placement === 'onsite' && registration.onsite_people > 0;
+
+async function confirmedRegistrations(db, config) {
+    const { results } = await db.prepare("SELECT id, team_name, status, placement, onsite_people FROM registrations WHERE year = ? AND status = 'confirmed'")
+        .bind(config.year).all();
+
+    return results.map((row) => ({ ...row, onsite_people: Number(row.onsite_people) }));
+}
+
+/**
+ * The teams that take a room, with their people on site: the list of the site, or else the confirmed registrations on site.
+ * A team in the list without `people` takes the people on site of its registration. Teams without anyone on site are left out.
+ */
+export async function teams(db, config) {
+    const registrations = await confirmedRegistrations(db, config);
+    let list;
+
+    if (Array.isArray(config.teams)) {
+        list = config.teams.map((team) => {
+            const registration = registrations.find((row) => row.team_name === team.name || slug(row.team_name) === team.slug);
+            const people = Number.isInteger(team.people) ? team.people : (registration && isEligible(registration) ? registration.onsite_people : 0);
+
+            return { name: team.name, slug: team.slug, people };
+        });
+    } else {
+        list = registrations.filter(isEligible).map((row) => ({ name: row.team_name, slug: slug(row.team_name), people: row.onsite_people }));
+    }
+
+    const seen = new Set();
+
+    return list.filter((team) => team.slug !== '' && team.people > 0 && !seen.has(team.slug) && seen.add(team.slug))
+        .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
 
 /** Fills a year without rooms with the rooms of the config. */
 export async function ensureRooms(db, config, now) {
@@ -35,27 +73,25 @@ export async function ensureRooms(db, config, now) {
 }
 
 /**
- * The rooms of the year with their teams, and the teams without a room. Teams that no longer take a room,
- * for example because they were declined or take part remotely now, are left out of both.
+ * The rooms of the year with their teams, and the teams without a room. Choices of teams that are no longer in the
+ * list, for example because they were declined or renamed, are left out of both.
  */
 export async function overview(db, config, now, { organisers = false } = {}) {
     await ensureRooms(db, config, now);
 
     const { results: rooms } = await db.prepare('SELECT * FROM rooms WHERE year = ? ORDER BY position, name COLLATE NOCASE').bind(config.year).all();
-    const { results: teams } = await db.prepare(`SELECT g.id, g.team_name, g.onsite_people, a.room_id, a.assigned_by, a.updated_at
-        FROM registrations g LEFT JOIN room_assignments a ON a.registration_id = g.id
-        WHERE g.year = ? AND ${ELIGIBLE} ORDER BY g.team_name COLLATE NOCASE`).bind(config.year).all();
+    const { results: assignments } = await db.prepare('SELECT team, room_id, assigned_by FROM room_assignments WHERE year = ?').bind(config.year).all();
+    const list = (await teams(db, config)).map((team) => {
+        const assignment = assignments.find((row) => row.team === team.slug && rooms.some((room) => room.id === row.room_id));
 
-    const view = (team) => ({
-        ...(organisers ? { id: team.id, assigned_by: team.assigned_by ?? null } : {}),
-        name: team.team_name,
-        people: Number(team.onsite_people),
+        return { ...team, room: assignment?.room_id ?? null, assigned_by: assignment?.assigned_by ?? null };
     });
+    const view = (team) => ({ name: team.name, slug: team.slug, people: team.people, ...(organisers ? { assigned_by: team.assigned_by } : {}) });
 
     return {
         rooms: rooms.map((room) => {
-            const own = teams.filter((team) => team.room_id === room.id);
-            const taken = own.reduce((sum, team) => sum + Number(team.onsite_people), 0);
+            const own = list.filter((team) => team.room === room.id);
+            const taken = own.reduce((sum, team) => sum + team.people, 0);
 
             return {
                 id: room.id,
@@ -69,7 +105,7 @@ export async function overview(db, config, now, { organisers = false } = {}) {
                 teams: own.map(view),
             };
         }),
-        unassigned: teams.filter((team) => team.room_id === null || !rooms.some((room) => room.id === team.room_id)).map(view),
+        unassigned: list.filter((team) => team.room === null).map(view),
     };
 }
 
@@ -79,25 +115,44 @@ async function byToken(request, env) {
     return token === '' ? null : findRegistration(env.JAM_DB, 'edit_token_hash', await sha256(token));
 }
 
-async function roomOf(db, registrationId) {
-    const row = await db.prepare('SELECT room_id FROM room_assignments WHERE registration_id = ?').bind(registrationId).first();
+/** The team of a registration in the list: by its name, or else by the slug of its name. */
+const teamOf = (list, registration) => list.find((team) => team.name === registration.team_name)
+    ?? list.find((team) => team.slug === slug(registration.team_name)) ?? null;
+
+async function roomOf(db, config, team) {
+    const row = await db.prepare('SELECT room_id FROM room_assignments WHERE year = ? AND team = ?').bind(config.year, team).first();
 
     return row ? row.room_id : null;
 }
 
-/** What a team sees about itself, or why it cannot choose a room. */
-async function teamView(db, registration, config) {
+/**
+ * The team that asks, from the private link or from the list, and why it cannot choose a room.
+ * Returns null for an unknown link or team.
+ */
+async function whoAsks(request, db, env, config, value) {
+    const list = await teams(db, config);
+
+    if ((request.headers.get('authorization') ?? '') === '') {
+        const team = list.find((item) => typeof value === 'string' && item.slug === value);
+
+        return team ? { ...team, reason: null } : null;
+    }
+
+    const registration = await byToken(request, env);
     if (!registration || registration.year !== config.year || ['cancelled', 'declined'].includes(registration.status)) {
         return null;
     }
 
-    const reason = registration.status !== 'confirmed' ? 'not_confirmed' : (isEligible(registration) ? null : 'remote');
+    const team = teamOf(list, registration);
+    if (team) {
+        return { ...team, reason: null };
+    }
 
     return {
         name: registration.team_name,
+        slug: slug(registration.team_name),
         people: registration.onsite_people,
-        room: reason === null ? await roomOf(db, registration.id) : null,
-        reason,
+        reason: registration.status !== 'confirmed' ? 'not_confirmed' : (isEligible(registration) ? 'not_listed' : 'remote'),
     };
 }
 
@@ -109,10 +164,13 @@ export async function handleStatus(request, env, deps, config) {
     }
 
     const db = env.JAM_DB;
-    const signedIn = (request.headers.get('authorization') ?? '') !== '';
-    const team = signedIn ? await teamView(db, await byToken(request, env), config) : null;
-    if (signedIn && !team) {
-        return json(404, { error: 'not_found' });
+    let team = null;
+    if ((request.headers.get('authorization') ?? '') !== '') {
+        team = await whoAsks(request, db, env, config);
+        if (!team) {
+            return json(404, { error: 'not_found' });
+        }
+        team = { ...team, room: team.reason === null ? await roomOf(db, config, team.slug) : null };
     }
 
     return json(200, {
@@ -126,7 +184,8 @@ export async function handleStatus(request, env, deps, config) {
 
 /**
  * A team chooses a room, or leaves its room with `room: null`. Whether the room has space is checked in the same
- * statement that stores the choice, so two teams cannot take the last seats at the same time.
+ * statement that stores the choice, so two teams cannot take the last seats at the same time. The people of the
+ * teams in the list go into the statement as JSON, so choices of teams that left the list do not count.
  */
 export async function handleChoose(request, env, deps, config) {
     if (!isOpen(config, deps.now)) {
@@ -134,8 +193,8 @@ export async function handleChoose(request, env, deps, config) {
     }
 
     const db = env.JAM_DB;
-    const registration = await byToken(request, env);
-    const team = await teamView(db, registration, config);
+    const input = await request.json().catch(() => ({}));
+    const team = await whoAsks(request, db, env, config, input.team);
     if (!team) {
         return json(404, { error: 'not_found' });
     }
@@ -143,30 +202,30 @@ export async function handleChoose(request, env, deps, config) {
         return json(409, { error: team.reason });
     }
 
-    const input = await request.json().catch(() => ({}));
-
     if (input.room === null) {
-        await db.prepare('DELETE FROM room_assignments WHERE registration_id = ?').bind(registration.id).run();
+        await db.prepare('DELETE FROM room_assignments WHERE year = ? AND team = ?').bind(config.year, team.slug).run();
 
         return json(200, { room: null });
     }
 
-    const room = await db.prepare('SELECT * FROM rooms WHERE id = ? AND year = ?').bind(Number(input.room), config.year).first();
+    const room = await findRoom(db, config, input.room);
     if (!room) {
         return json(404, { error: 'room' });
     }
 
-    await db.prepare(`INSERT INTO room_assignments (registration_id, room_id, assigned_by, updated_at)
-        SELECT ?1, r.id, 'team', ?3 FROM rooms r
-        WHERE r.id = ?2
-            AND (SELECT COUNT(*) FROM room_assignments a JOIN registrations g ON g.id = a.registration_id
-                WHERE a.room_id = r.id AND a.registration_id != ?1 AND ${ELIGIBLE}) < r.max_teams
-            AND (SELECT COALESCE(SUM(g.onsite_people), 0) FROM room_assignments a JOIN registrations g ON g.id = a.registration_id
-                WHERE a.room_id = r.id AND a.registration_id != ?1 AND ${ELIGIBLE}) + ?4 <= r.seats
-        ON CONFLICT (registration_id) DO UPDATE SET room_id = excluded.room_id, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`)
-        .bind(registration.id, room.id, deps.now, registration.onsite_people).run();
+    const people = JSON.stringify(Object.fromEntries((await teams(db, config)).map((item) => [item.slug, item.people])));
+    const peopleOf = `json_extract(?5, '$."' || a.team || '"')`;
+    await db.prepare(`INSERT INTO room_assignments (year, team, room_id, assigned_by, updated_at)
+        SELECT ?1, ?2, r.id, 'team', ?4 FROM rooms r
+        WHERE r.id = ?3 AND r.year = ?1
+            AND (SELECT COUNT(*) FROM room_assignments a
+                WHERE a.year = ?1 AND a.room_id = r.id AND a.team != ?2 AND ${peopleOf} IS NOT NULL) < r.max_teams
+            AND (SELECT COALESCE(SUM(${peopleOf}), 0) FROM room_assignments a
+                WHERE a.year = ?1 AND a.room_id = r.id AND a.team != ?2) + ?6 <= r.seats
+        ON CONFLICT (year, team) DO UPDATE SET room_id = excluded.room_id, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`)
+        .bind(config.year, team.slug, room.id, deps.now, people, team.people).run();
 
-    if ((await roomOf(db, registration.id)) !== room.id) {
+    if ((await roomOf(db, config, team.slug)) !== room.id) {
         return json(409, { error: 'full' });
     }
 
@@ -184,6 +243,7 @@ export async function handleAdminList(env, deps, config) {
         year: config.year,
         open: isOpen(config, deps.now),
         closes: config.closes,
+        source: Array.isArray(config.teams) ? 'list' : 'registrations',
         pending: Number(pending?.count ?? 0),
         ...(await overview(db, config, deps.now, { organisers: true })),
     });
@@ -291,15 +351,15 @@ async function deleteRoom(input, db, deps, env, config) {
     return json(200, { deleted: room.id });
 }
 
-/** Organisers put a team into a room without the limits, or take it out with `room: null`. */
+/** Organisers put a team of the list into a room without the limits, or take it out with `room: null`. */
 async function assign(input, db, deps, env, config) {
-    const registration = await findRegistration(db, 'id', input.registration ?? '');
-    if (!registration || registration.year !== config.year) {
+    const team = (await teams(db, config)).find((item) => item.slug === input.team);
+    if (!team) {
         return json(404, { error: 'not_found' });
     }
 
     if (input.room === null || input.room === '') {
-        await db.prepare('DELETE FROM room_assignments WHERE registration_id = ?').bind(registration.id).run();
+        await db.prepare('DELETE FROM room_assignments WHERE year = ? AND team = ?').bind(config.year, team.slug).run();
 
         return json(200, { room: null });
     }
@@ -309,14 +369,14 @@ async function assign(input, db, deps, env, config) {
         return json(404, { error: 'room' });
     }
 
-    await db.prepare(`INSERT INTO room_assignments (registration_id, room_id, assigned_by, updated_at) VALUES (?1, ?2, 'organisers', ?3)
-        ON CONFLICT (registration_id) DO UPDATE SET room_id = excluded.room_id, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`)
-        .bind(registration.id, room.id, deps.now).run();
+    await db.prepare(`INSERT INTO room_assignments (year, team, room_id, assigned_by, updated_at) VALUES (?1, ?2, ?3, 'organisers', ?4)
+        ON CONFLICT (year, team) DO UPDATE SET room_id = excluded.room_id, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`)
+        .bind(config.year, team.slug, room.id, deps.now).run();
 
     return json(200, { room: room.id });
 }
 
-export function roomMail(registration, config, token) {
+export function roomMail(registration, team, config, token) {
     const closes = config.closes ? new Date(config.closes).toLocaleString('en-GB', {
         weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna',
     }) : 'the start of the jam';
@@ -324,9 +384,10 @@ export function roomMail(registration, config, token) {
     return {
         to: registration.contact_email,
         subject: `Choose your room: ${config.siteName} ${config.year}`,
-        text: `Your team "${registration.team_name}" has ${registration.onsite_people} ${registration.onsite_people === 1 ? 'seat' : 'seats'} on site `
+        text: `Your team "${team.name}" has ${team.people} ${team.people === 1 ? 'seat' : 'seats'} on site `
             + `at the ${config.siteName} ${config.year}. So that everyone knows where to set up, please choose a room for your team `
             + `until ${closes}:\n${config.siteUrl}/rooms#${token}`
+            + '\n\nAnyone of your team can also choose the team in the list on that page.'
             + `\n\nWith this link you can also see your registration:\n${config.siteUrl}/register/edit#${token}`
             + '\n\nKeep the link private. It replaces the link from earlier mails, which no longer works.'
             + `\n\n${config.siteName}\n${config.siteUrl}`,
@@ -334,12 +395,12 @@ export function roomMail(registration, config, token) {
 }
 
 /**
- * Mails a team a new link to choose its room. Only hashes are stored, so the team needs a new one, and its old link
- * stops working. The link is only replaced when the mail went out, so a failed mail leaves the old one working.
+ * Mails the contact of a team a new link to choose its room. Only hashes are stored, so the team needs a new one, and
+ * its old link stops working. The link is only replaced when the mail went out, so a failed mail leaves the old one working.
  */
-async function sendLink(registration, db, deps, env, config) {
+async function sendLink(registration, team, db, deps, env, config) {
     const token = randomToken();
-    if (!(await sendMail(deps, env, config, roomMail(registration, config, token)))) {
+    if (!(await sendMail(deps, env, config, roomMail(registration, team, config, token)))) {
         return false;
     }
     await db.prepare('UPDATE registrations SET edit_token_hash = ?, updated_at = ? WHERE id = ?').bind(await sha256(token), deps.now, registration.id).run();
@@ -347,29 +408,38 @@ async function sendLink(registration, db, deps, env, config) {
     return true;
 }
 
-async function mailLink(input, db, deps, env, config) {
-    const registration = await findRegistration(db, 'id', input.registration ?? '');
-    if (!registration || registration.year !== config.year) {
-        return json(404, { error: 'not_found' });
-    }
-    if (!isEligible(registration)) {
-        return json(409, { error: 'not_eligible' });
-    }
+/** The registration of a team in the list, to mail its contact. */
+async function registrationOf(db, config, team) {
+    const row = (await confirmedRegistrations(db, config)).find((item) => item.team_name === team.name)
+        ?? (await confirmedRegistrations(db, config)).find((item) => slug(item.team_name) === team.slug);
 
-    const sent = await sendLink(registration, db, deps, env, config);
-
-    return json(200, { mailed: sent ? 1 : 0, failed: sent ? [] : [registration.team_name] });
+    return row ? findRegistration(db, 'id', row.id) : null;
 }
 
-/** Mails every team on site without a room its link. */
+async function mailLink(input, db, deps, env, config) {
+    const team = (await teams(db, config)).find((item) => item.slug === input.team);
+    if (!team) {
+        return json(404, { error: 'not_found' });
+    }
+    const registration = await registrationOf(db, config, team);
+    if (!registration) {
+        return json(409, { error: 'no_registration' });
+    }
+
+    const sent = await sendLink(registration, team, db, deps, env, config);
+
+    return json(200, { mailed: sent ? 1 : 0, failed: sent ? [] : [team.name] });
+}
+
+/** Mails every team without a room its link. Teams without a confirmed registration are skipped. */
 async function mailLinks(input, db, deps, env, config) {
-    const { unassigned } = await overview(db, config, deps.now, { organisers: true });
+    const { unassigned } = await overview(db, config, deps.now);
     let mailed = 0;
     const failed = [];
 
     for (const team of unassigned) {
-        const registration = await findRegistration(db, 'id', team.id);
-        if (await sendLink(registration, db, deps, env, config)) {
+        const registration = await registrationOf(db, config, team);
+        if (registration && (await sendLink(registration, team, db, deps, env, config))) {
             mailed++;
         } else {
             failed.push(team.name);

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace HagenbergJams\JamEngine;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use Symfony\Component\Yaml\Yaml;
 
 /**
- * Settings of the room choice at /rooms, where confirmed teams on site choose their room before the jam.
+ * Settings of the room choice at /rooms, where the teams on site choose their room before the jam.
  *
  * It uses the database of the registration form, so it needs the form. The rooms themselves live in the database,
  * organisers manage them at /admin/rooms. `rooms.list` in the config only fills an empty year.
+ * The teams are the ones of the upload page, see teams().
  */
 class Rooms
 {
@@ -68,6 +71,36 @@ class Rooms
     }
 
     /**
+     * The teams of the upload page from `_data/teams/{year}.yaml`, with the people each team has on site (`people`).
+     * Without `people`, the function takes them from the registration of the team. Without the file (null), the
+     * function takes the confirmed registrations on site.
+     *
+     * @return array<int, array{name: string, slug: string, people: int|null}>|null
+     */
+    public static function teams(): ?array
+    {
+        $file = base_path('_data/teams/' . self::year() . '.yaml');
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $data = Yaml::parseFile($file);
+        $entries = is_array($data) ? ($data['teams'] ?? $data) : [];
+        $teams = [];
+
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            $name = trim(self::string(is_array($entry) ? ($entry['name'] ?? '') : $entry));
+            $slug = Str::slug($name);
+            $people = is_array($entry) && is_numeric($entry['people'] ?? null) ? max(0, (int) $entry['people']) : null;
+            if ($name !== '' && $slug !== '' && !isset($teams[$slug])) {
+                $teams[$slug] = ['name' => $name, 'slug' => $slug, 'people' => $people];
+            }
+        }
+
+        return array_values($teams);
+    }
+
+    /**
      * The settings the Pages Functions need. They are bundled into the function, not published.
      *
      * @return array<string, mixed>
@@ -83,6 +116,7 @@ class Rooms
             'active' => (bool) config('jam.rooms.enabled', false),
             'closes' => self::closes()?->toIso8601String(),
             'defaults' => self::defaults(),
+            'teams' => self::teams(),
             'from' => $registration['from'],
             'replyTo' => $registration['replyTo'],
         ];

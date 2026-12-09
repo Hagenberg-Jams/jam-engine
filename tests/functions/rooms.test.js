@@ -79,7 +79,7 @@ describe('rooms for the teams', () => {
 
         const result = await status(e);
 
-        expect(result.unassigned).toEqual([{ name: 'Alpha', people: 3 }]);
+        expect(result.unassigned).toEqual([{ name: 'Alpha', slug: 'alpha', people: 3 }]);
     });
 
     it('lets a team choose, move and leave a room with its private link', async () => {
@@ -90,8 +90,8 @@ describe('rooms for the teams', () => {
 
         expect((await handleChoose(request('POST', token, { room: gst }), e, fakeDeps(), config)).status).toBe(200);
         let result = await status(e, token);
-        expect(result.team).toEqual({ name: 'Alpha', people: 4, room: gst, reason: null });
-        expect(result.rooms[0]).toMatchObject({ taken: 4, free: 6, teams: [{ name: 'Alpha', people: 4 }] });
+        expect(result.team).toEqual({ name: 'Alpha', slug: 'alpha', people: 4, room: gst, reason: null });
+        expect(result.rooms[0]).toMatchObject({ taken: 4, free: 6, teams: [{ name: 'Alpha', slug: 'alpha', people: 4 }] });
 
         await handleChoose(request('POST', token, { room: dms }), e, fakeDeps(), config);
         result = await status(e, token);
@@ -135,7 +135,22 @@ describe('rooms for the teams', () => {
         await e.JAM_DB.prepare("UPDATE registrations SET status = 'declined' WHERE id = ?").bind(a.id).run();
 
         expect((await handleChoose(request('POST', b.token, { room: dms }), e, fakeDeps(), config)).status).toBe(200);
-        expect((await status(e)).rooms[1].teams).toEqual([{ name: 'Bravo', people: 6 }]);
+        expect((await status(e)).rooms[1].teams).toEqual([{ name: 'Bravo', slug: 'bravo', people: 6 }]);
+    });
+
+    it('lets anyone of a team choose by the team from the list, but only teams on site', async () => {
+        const e = env();
+        await register(e, 'Die Pixel-Piraten!');
+        await register(e, 'Pending', { status: 'pending' });
+        const gst = await roomId(e, 'GST');
+        const choose = (team) => handleChoose(request('POST', null, { team, room: gst }), e, fakeDeps(), config);
+
+        expect((await status(e)).unassigned).toEqual([{ name: 'Die Pixel-Piraten!', slug: 'die-pixel-piraten', people: 3 }]);
+        expect((await choose('die-pixel-piraten')).status).toBe(200);
+        expect((await status(e)).rooms[0].teams.map((team) => team.name)).toEqual(['Die Pixel-Piraten!']);
+        expect((await choose('pending')).status).toBe(404);
+        expect((await choose('nobody')).status).toBe(404);
+        expect((await choose(undefined)).status).toBe(404);
     });
 
     it('tells pending and remote teams why they cannot choose, and refuses unknown links', async () => {
@@ -188,7 +203,7 @@ describe('rooms for the organisers', () => {
         await handleAdminAction(admin({ action: 'delete', id: sail }), e, deps, config);
         list = await (await handleAdminList(e, deps, config)).json();
         expect(list.rooms).toHaveLength(2);
-        expect(list.unassigned).toEqual([{ id: 'id-Alpha', name: 'Alpha', people: 3, assigned_by: null }]);
+        expect(list.unassigned).toEqual([{ name: 'Alpha', slug: 'alpha', people: 3, assigned_by: null }]);
     });
 
     it('puts teams into rooms without the limits', async () => {
@@ -198,13 +213,13 @@ describe('rooms for the organisers', () => {
         const b = await register(e, 'Bravo', { onsite: 6 });
         const dms = await roomId(e, 'DMS');
 
-        await handleAdminAction(admin({ action: 'assign', registration: a.id, room: dms }), e, deps, config);
-        await handleAdminAction(admin({ action: 'assign', registration: b.id, room: dms }), e, deps, config);
+        await handleAdminAction(admin({ action: 'assign', team: 'alpha', room: dms }), e, deps, config);
+        await handleAdminAction(admin({ action: 'assign', team: 'bravo', room: dms }), e, deps, config);
         const list = await (await handleAdminList(e, deps, config)).json();
 
         expect(list.rooms[1]).toMatchObject({ taken: 12, teams: [{ name: 'Alpha', assigned_by: 'organisers' }, { name: 'Bravo', assigned_by: 'organisers' }] });
 
-        await handleAdminAction(admin({ action: 'assign', registration: a.id, room: null }), e, deps, config);
+        await handleAdminAction(admin({ action: 'assign', team: 'alpha', room: null }), e, deps, config);
         expect((await (await handleAdminList(e, deps, config)).json()).unassigned.map((team) => team.name)).toEqual(['Alpha']);
     });
 
@@ -230,19 +245,22 @@ describe('rooms for the organisers', () => {
         const e = env();
         const a = await register(e, 'Alpha');
 
-        const result = await (await handleAdminAction(admin({ action: 'link', registration: a.id }), e, fakeDeps({ mail: false }), config)).json();
+        const result = await (await handleAdminAction(admin({ action: 'link', team: 'alpha' }), e, fakeDeps({ mail: false }), config)).json();
 
         expect(result).toEqual({ mailed: 0, failed: ['Alpha'] });
         expect((await status(e, a.token)).team.name).toBe('Alpha');
     });
 
-    it('removes the room of a deleted registration', async () => {
+    it('ignores the choice of a team that left the list', async () => {
         const e = env();
-        const a = await register(e, 'Alpha');
-        await handleChoose(request('POST', a.token, { room: await roomId(e, 'GST') }), e, fakeDeps(), config);
+        const a = await register(e, 'Alpha', { onsite: 6 });
+        const b = await register(e, 'Bravo', { onsite: 6 });
+        const dms = await roomId(e, 'DMS');
+        await handleChoose(request('POST', a.token, { room: dms }), e, fakeDeps(), config);
         await e.JAM_DB.prepare('DELETE FROM registrations WHERE id = ?').bind(a.id).run();
 
-        expect(Number((await e.JAM_DB.prepare('SELECT COUNT(*) AS n FROM room_assignments').first()).n)).toBe(0);
+        expect((await handleChoose(request('POST', b.token, { room: dms }), e, fakeDeps(), config)).status).toBe(200);
+        expect((await status(e)).rooms[1].teams.map((team) => team.name)).toEqual(['Bravo']);
     });
 });
 
@@ -284,5 +302,61 @@ describe('the confirmation mail', () => {
         for (const { token } of [remote, quiet, off]) {
             expect((await handleStatus(request('GET', token), e, deps, config)).status).toBe(200);
         }
+    });
+});
+
+describe('the list of teams of the site', () => {
+    const listed = {
+        ...config,
+        teams: [
+            { name: 'Die Pixel-Piraten!', slug: 'die-pixel-piraten', people: 4 },
+            { name: 'Alpha', slug: 'alpha', people: null },
+            { name: 'Remote Team', slug: 'remote-team', people: 0 },
+            { name: 'No Registration', slug: 'no-registration', people: 2 },
+        ],
+    };
+    const statusOf = async (e, token) => (await handleStatus(request('GET', token), e, fakeDeps(), listed)).json();
+
+    it('takes the teams and their people from the list, or else from their registration', async () => {
+        const e = env();
+        await register(e, 'Alpha', { onsite: 5 });
+        await register(e, 'Die Pixel-Piraten!', { onsite: 6 });
+        await register(e, 'Not Listed');
+
+        expect((await statusOf(e)).unassigned).toEqual([
+            { name: 'Alpha', slug: 'alpha', people: 5 },
+            { name: 'Die Pixel-Piraten!', slug: 'die-pixel-piraten', people: 4 },
+            { name: 'No Registration', slug: 'no-registration', people: 2 },
+        ]);
+    });
+
+    it('counts the people of the list when a team chooses', async () => {
+        const e = env();
+        const pirates = await register(e, 'Die Pixel-Piraten!', { onsite: 6 });
+        const dms = (await statusOf(e)).rooms.find((room) => room.name === 'DMS').id;
+        const gst = (await statusOf(e)).rooms.find((room) => room.name === 'GST').id;
+        const choose = (body, token) => handleChoose(request('POST', token, body), e, fakeDeps(), listed);
+
+        expect((await choose({ team: 'no-registration', room: gst })).status).toBe(200);
+        // 2 + 4 of 10 seats, and the private link finds the team in the list by its name.
+        expect((await choose({ room: gst }, pirates.token)).status).toBe(200);
+        expect((await statusOf(e, pirates.token)).team).toMatchObject({ slug: 'die-pixel-piraten', people: 4, room: gst, reason: null });
+        expect((await choose({ team: 'remote-team', room: dms })).status).toBe(404);
+        expect((await statusOf(e)).rooms[0]).toMatchObject({ taken: 6, free: 4 });
+    });
+
+    it('tells a confirmed team that is not in the list', async () => {
+        const e = env();
+        const { token } = await register(e, 'Not Listed');
+
+        expect((await statusOf(e, token)).team.reason).toBe('not_listed');
+    });
+
+    it('cannot mail a team without a registration', async () => {
+        const e = env();
+        const deps = fakeDeps();
+
+        expect((await handleAdminAction(admin({ action: 'link', team: 'no-registration' }), e, deps, listed)).status).toBe(409);
+        expect(await (await handleAdminAction(admin({ action: 'links' }), e, deps, listed)).json()).toEqual({ mailed: 0, failed: ['Die Pixel-Piraten!', 'No Registration'] });
     });
 });
