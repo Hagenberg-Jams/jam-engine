@@ -66,7 +66,37 @@ class Names
         $name = mb_strtolower(trim($name));
         $name = ltrim($name, '@');
 
-        return trim((string) preg_replace('/#\d{4}$/', '', $name));
+        return trim((string) preg_replace('/#\d{1,4}$/', '', $name));
+    }
+
+    /**
+     * The names to look for, from what someone wrote into the Discord field: the whole entry first, then each part.
+     * People write "Nexilon / nexilon", "nexilon (Nexilon)", "Pete, pixelpete", "Pete - 123456789012345678" or
+     * "username: pixelpete". A user id, 17 to 20 digits or a link discord.com/users/<id>, is one of the parts.
+     *
+     * @return array<int, string>
+     */
+    public static function discordCandidates(string $entry): array
+    {
+        $entry = (string) preg_replace('~https?://(?:www\.)?discord(?:app)?\.com/users/(\d+)\S*~i', ' / $1 / ', $entry);
+        $parts = preg_split('~[/,;|+()\[\]{}<>\r\n]|\s[-–&]\s|\s(?:or|oder|and|und)\s~iu', $entry) ?: [];
+
+        $candidates = [];
+        foreach ([$entry, ...$parts] as $part) {
+            $part = (string) preg_replace('~^\s*(?:discord|user\s?name|display\s?name|global\s?name|name|nick(?:name)?|id)\s*[:=]\s*~iu', '', $part);
+            $name = self::discord($part);
+            if (preg_match('/[\p{L}\p{N}]/u', $name) === 1) {
+                $candidates[] = $name;
+            }
+        }
+
+        return array_values(array_unique($candidates));
+    }
+
+    /** Whether a name is the id of a Discord user rather than a name. */
+    public static function isUserId(string $name): bool
+    {
+        return preg_match('/^\d{17,20}$/', $name) === 1;
     }
 
     /**

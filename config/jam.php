@@ -154,8 +154,9 @@ return [
         // The category of the team channels, and the hidden one they are archived to after the jam.
         'teams_category' => 'Teams {year}',
         'archive_category' => 'Archive {year}',
-        // Whether the member list shows the teams separately.
-        'hoist_roles' => false,
+        // Whether the member list shows each team separately ("Display role members separately from online members").
+        // jam:discord-setup also changes roles that exist to match.
+        'hoist_roles' => true,
         // Colors of the team roles, round robin, for example ['#1ABC9C', '#3498DB']. Empty: a color of its own for each team.
         // Roles keep a color they have, only roles without one get it.
         'role_colors' => [],

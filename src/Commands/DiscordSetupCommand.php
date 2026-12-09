@@ -38,7 +38,7 @@ class DiscordSetupCommand extends DiscordCommand
         }
 
         $pattern = $this->setting('teams_category', 'Teams {year}');
-        $hoist = (bool) config('jam.discord.hoist_roles', false);
+        $hoist = (bool) config('jam.discord.hoist_roles', true);
         $palette = array_values(array_map(fn(mixed $color): string => is_scalar($color) ? (string) $color : '', (array) config('jam.discord.role_colors', [])));
 
         try {
@@ -67,8 +67,8 @@ class DiscordSetupCommand extends DiscordCommand
                         case 'role':
                             $roleIds[$step['name']] = $api->createRole(['name' => $step['name'], 'mentionable' => true, 'hoist' => $hoist, 'permissions' => '0', 'color' => $step['color'] ?? 0])['id'];
                             break;
-                        case 'color':
-                            $api->modifyRole($step['id'] ?? '', ['color' => $step['color'] ?? 0]);
+                        case 'update_role':
+                            $api->modifyRole($step['id'] ?? '', array_intersect_key($step, ['color' => 0, 'hoist' => 0]));
                             break;
                         case 'category':
                             $categories[$step['name']] = $api->createChannel(['name' => $step['name'], 'type' => DiscordApi::CATEGORY]);

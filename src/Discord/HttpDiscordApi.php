@@ -89,6 +89,13 @@ class HttpDiscordApi implements DiscordApi
         return array_map(self::member(...), $this->list($found));
     }
 
+    public function memberById(string $userId): ?array
+    {
+        $data = $this->request('GET', "guilds/{$this->guild}/members/" . rawurlencode($userId), allowMissing: true);
+
+        return $data === null ? null : self::member($data);
+    }
+
     public function addMemberRole(string $userId, string $roleId): void
     {
         $this->request('PUT', "guilds/{$this->guild}/members/{$userId}/roles/{$roleId}");
@@ -115,17 +122,17 @@ class HttpDiscordApi implements DiscordApi
     public function botPosition(): int
     {
         $me = $this->request('GET', 'users/@me');
-        $member = self::member($this->request('GET', "guilds/{$this->guild}/members/" . self::string($me['id'] ?? '')));
-        $positions = array_column(array_filter($this->roles(), fn(array $role): bool => in_array($role['id'], $member['roles'], true)), 'position');
+        $roles = $this->memberById(self::string($me['id'] ?? ''))['roles'] ?? [];
+        $positions = array_column(array_filter($this->roles(), fn(array $role): bool => in_array($role['id'], $roles, true)), 'position');
 
         return $positions === [] ? 0 : max($positions);
     }
 
     /**
      * @param array<mixed>|null $body
-     * @return array<mixed>
+     * @return ($allowMissing is true ? array<mixed>|null : array<mixed>)
      */
-    protected function request(string $method, string $path, ?array $body = null): array
+    protected function request(string $method, string $path, ?array $body = null, bool $allowMissing = false): ?array
     {
         $options = ['headers' => ['X-Audit-Log-Reason' => rawurlencode($this->reason)]];
         if ($body !== null) {
@@ -143,6 +150,10 @@ class HttpDiscordApi implements DiscordApi
                 usleep((int) ceil(($wait + 0.1) * 1_000_000));
 
                 continue;
+            }
+
+            if ($status === 404 && $allowMissing) {
+                return null;
             }
 
             if ($status >= 400) {
@@ -210,6 +221,7 @@ class HttpDiscordApi implements DiscordApi
             'position' => self::int($data['position'] ?? 0),
             'managed' => (bool) ($data['managed'] ?? false),
             'color' => self::int($data['color'] ?? 0),
+            'hoist' => (bool) ($data['hoist'] ?? false),
         ];
     }
 

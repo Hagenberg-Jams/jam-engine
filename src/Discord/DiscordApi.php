@@ -9,11 +9,11 @@ namespace HagenbergJams\JamEngine\Discord;
  *
  * A channel is an array with id, name, type, parent_id, position and permission_overwrites
  * (each with id, type 0 for a role or 1 for a member, allow and deny as strings of the permission bits).
- * A role has id, name, position, managed and color (0 for none). A member has user (id, username, global_name), nick and roles.
+ * A role has id, name, position, managed, color (0 for none) and hoist (shown separately in the member list). A member has user (id, username, global_name), nick and roles.
  *
  * @phpstan-type Overwrite array{id: string, type: int, allow: string, deny: string}
  * @phpstan-type Channel array{id: string, name: string, type: int, parent_id: string|null, position: int, permission_overwrites: array<int, Overwrite>}
- * @phpstan-type Role array{id: string, name: string, position: int, managed: bool, color: int}
+ * @phpstan-type Role array{id: string, name: string, position: int, managed: bool, color: int, hoist: bool}
  * @phpstan-type Member array{user: array{id: string, username: string, global_name: string|null}, nick: string|null, roles: array<int, string>}
  */
 interface DiscordApi
@@ -41,7 +41,7 @@ interface DiscordApi
 
     public function deleteRole(string $id): void;
 
-    /** @param array<string, mixed> $data for example color */
+    /** @param array<string, mixed> $data for example color and hoist */
     public function modifyRole(string $id, array $data): void;
 
     /**
@@ -64,6 +64,13 @@ interface DiscordApi
      * @return array<int, Member>
      */
     public function searchMembers(string $query): array;
+
+    /**
+     * One member by the id of the user, null when the user is not on the server.
+     *
+     * @return Member|null
+     */
+    public function memberById(string $userId): ?array;
 
     public function addMemberRole(string $userId, string $roleId): void;
 

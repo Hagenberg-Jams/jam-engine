@@ -45,7 +45,7 @@ class FakeDiscordApi implements DiscordApi
         $this->botPosition = is_numeric($data['bot_position'] ?? null) ? (int) $data['bot_position'] : 1000;
 
         if (!in_array($this->guild, array_column($this->roles, 'id'), true)) {
-            array_unshift($this->roles, ['id' => $this->guild, 'name' => '@everyone', 'position' => 0, 'managed' => false, 'color' => 0]);
+            array_unshift($this->roles, ['id' => $this->guild, 'name' => '@everyone', 'position' => 0, 'managed' => false, 'color' => 0, 'hoist' => false]);
         }
     }
 
@@ -171,6 +171,17 @@ class FakeDiscordApi implements DiscordApi
 
             return false;
         }));
+    }
+
+    public function memberById(string $userId): ?array
+    {
+        foreach ($this->members as $member) {
+            if ($member['user']['id'] === $userId) {
+                return $member;
+            }
+        }
+
+        return null;
     }
 
     public function addMemberRole(string $userId, string $roleId): void

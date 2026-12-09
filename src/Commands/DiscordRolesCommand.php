@@ -14,7 +14,11 @@ use Throwable;
  * Gives the people of each team its role on Discord, by the Discord names in the registrations. It reads the CSV
  * export of the admin page of the registrations, which stays in `_input/` and out of the repo. People it cannot find
  * on the server take their role themselves, for example with reaction roles. A second run only adds missing roles.
+ * An entry may hold several names, such as "Nexilon / nexilon", or a user id, see Names::discordCandidates().
+ * The CSV may be separated by commas, semicolons or tabs, and only needs a column for the team and one for Discord.
  * `--role` gives everyone in the file one role instead, for example the alumni role from a list of an earlier year.
+ *
+ * @phpstan-import-type Member from DiscordApi
  */
 class DiscordRolesCommand extends DiscordCommand
 {
@@ -67,13 +71,13 @@ class DiscordRolesCommand extends DiscordCommand
             foreach ($people as [$team, $discord]) {
                 $name = $fixed ?? $teamNames[Str::slug($team)] ?? null;
                 $role = $name !== null ? Planner::byName($roles, $name) : null;
-                $status = match (true) {
-                    $name === null => 'team not in the list',
-                    $role === null => 'no role, run jam:discord-setup',
-                    default => $this->assign($api, $role['id'], Names::discord($discord)),
+                [$status, $found] = match (true) {
+                    $name === null => ['team not in the list', ''],
+                    $role === null => ['no role, run jam:discord-setup', ''],
+                    default => $this->assign($api, $role['id'], $discord),
                 };
                 $counts[$status] = ($counts[$status] ?? 0) + 1;
-                $rows[] = [$fixed !== null ? $team : ($name ?? $team), $discord, $status];
+                $rows[] = [$fixed !== null ? $team : ($name ?? $team), $discord, $found, $status];
             }
         } catch (Throwable $exception) {
             $this->error($exception->getMessage());
@@ -81,7 +85,7 @@ class DiscordRolesCommand extends DiscordCommand
             return 1;
         }
 
-        $this->table(['Team', 'Discord', 'Result'], $rows);
+        $this->table(['Team', 'Discord', 'Member', 'Result'], $rows);
         ksort($counts);
         $this->line(implode(', ', array_map(fn(string $status, int $count): string => "{$count} {$status}", array_keys($counts), $counts)));
         if (array_diff(array_keys($counts), ['assigned', 'has the role', 'would assign']) !== []) {
@@ -91,39 +95,67 @@ class DiscordRolesCommand extends DiscordCommand
         return 0;
     }
 
-    protected function assign(DiscordApi $api, string $roleId, string $discord): string
+    /**
+     * Gives the role to the member of the entry: the first of its names that fits exactly one member.
+     *
+     * @return array{0: string, 1: string} The result and the username of the member
+     */
+    protected function assign(DiscordApi $api, string $roleId, string $discord): array
     {
-        $matches = [];
-        foreach ($api->searchMembers($discord) as $member) {
-            if (mb_strtolower($member['user']['username']) === $discord) {
-                // The username is unique on Discord, so it wins over display names.
-                $matches = [$member];
+        $member = null;
+        $ambiguous = false;
+        foreach (Names::discordCandidates($discord) as $candidate) {
+            $matches = $this->find($api, $candidate);
+            if (count($matches) === 1) {
+                $member = $matches[0];
                 break;
             }
-            foreach ([$member['user']['global_name'], $member['nick']] as $name) {
-                if ($name !== null && mb_strtolower($name) === $discord) {
+            $ambiguous = $ambiguous || $matches !== [];
+        }
+
+        if ($member === null) {
+            return [$ambiguous ? 'ambiguous' : 'not found on the server', ''];
+        }
+
+        $username = $member['user']['username'];
+        if (in_array($roleId, $member['roles'], true)) {
+            return ['has the role', $username];
+        }
+        if ($this->dryRun()) {
+            return ['would assign', $username];
+        }
+        $api->addMemberRole($member['user']['id'], $roleId);
+
+        return ['assigned', $username];
+    }
+
+    /**
+     * The members a name fits: the user id, else the username, which is unique on Discord, else display names and
+     * nicknames, which may fit several.
+     *
+     * @return array<int, Member>
+     */
+    protected function find(DiscordApi $api, string $name): array
+    {
+        if (Names::isUserId($name)) {
+            $member = $api->memberById($name);
+
+            return $member === null ? [] : [$member];
+        }
+
+        $matches = [];
+        foreach ($api->searchMembers($name) as $member) {
+            if (mb_strtolower($member['user']['username']) === $name) {
+                return [$member];
+            }
+            foreach ([$member['user']['global_name'], $member['nick']] as $shown) {
+                if ($shown !== null && mb_strtolower($shown) === $name) {
                     $matches[$member['user']['id']] = $member;
                 }
             }
         }
 
-        if ($matches === []) {
-            return 'not found on the server';
-        }
-        if (count($matches) > 1) {
-            return 'ambiguous';
-        }
-
-        $member = array_values($matches)[0];
-        if (in_array($roleId, $member['roles'], true)) {
-            return 'has the role';
-        }
-        if ($this->dryRun()) {
-            return 'would assign';
-        }
-        $api->addMemberRole($member['user']['id'], $roleId);
-
-        return 'assigned';
+        return array_values($matches);
     }
 
     /**
@@ -144,10 +176,20 @@ class DiscordRolesCommand extends DiscordCommand
         if (fread($handle, 3) !== "\u{FEFF}") {
             rewind($handle);
         }
-        $header = fgetcsv($handle, escape: '');
+        $start = (int) ftell($handle);
+        $line = (string) fgets($handle);
+        fseek($handle, $start);
+        // Excel saves with semicolons in many languages, a copy from a sheet has tabs.
+        $counts = [',' => substr_count($line, ','), ';' => substr_count($line, ';'), "\t" => substr_count($line, "\t")];
+        arsort($counts);
+        $separator = (string) array_key_first($counts);
+
+        $header = fgetcsv($handle, separator: $separator, escape: '');
         $header = array_map(fn(?string $cell): string => mb_strtolower(trim((string) $cell)), is_array($header) ? $header : []);
-        $columns = array_flip($header);
-        if (!isset($columns['team'], $columns['discord'])) {
+        $team = $this->column($header, 'team');
+        $discord = $this->column($header, 'discord');
+        $status = $this->column($header, 'status');
+        if ($team === null || $discord === null) {
             fclose($handle);
             $this->error("{$file} has no columns Team and Discord.");
 
@@ -155,16 +197,36 @@ class DiscordRolesCommand extends DiscordCommand
         }
 
         $people = [];
-        while (($row = fgetcsv($handle, escape: '')) !== false) {
-            $team = trim((string) ($row[$columns['team']] ?? ''));
-            $discord = trim((string) ($row[$columns['discord']] ?? ''));
-            $status = isset($columns['status']) ? trim((string) ($row[$columns['status']] ?? '')) : '';
-            if ($team !== '' && Names::discord($discord) !== '' && $status !== 'cancelled') {
-                $people[] = [$team, $discord];
+        while (($row = fgetcsv($handle, separator: $separator, escape: '')) !== false) {
+            $name = trim((string) ($row[$team] ?? ''));
+            $entry = trim((string) ($row[$discord] ?? ''));
+            $state = $status !== null ? mb_strtolower(trim((string) ($row[$status] ?? ''))) : '';
+            if ($name !== '' && Names::discordCandidates($entry) !== [] && !in_array($state, ['cancelled', 'declined'], true)) {
+                $people[] = [$name, $entry];
             }
         }
         fclose($handle);
 
         return $people;
+    }
+
+    /**
+     * The column of the header called $name, or else the first one that holds it, such as "Discord username".
+     *
+     * @param array<int, string> $header
+     */
+    protected function column(array $header, string $name): ?int
+    {
+        $exact = array_search($name, $header, true);
+        if ($exact !== false) {
+            return $exact;
+        }
+        foreach ($header as $index => $cell) {
+            if (str_contains($cell, $name)) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 }
