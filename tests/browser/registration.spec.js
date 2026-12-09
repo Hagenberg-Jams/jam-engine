@@ -211,16 +211,18 @@ test('edits the people of a team as lines', async ({ page }) => {
     const card = page.locator('#admin-list article').first();
     await card.getByRole('button', { name: 'Edit team' }).click();
     const people = card.locator('textarea[name=members]');
-    await expect(people).toHaveValue('Ann Real; Annie; ann\nHato\nDee Real; ; ; remote');
+    await expect(people).toHaveValue('Ann Real; Annie; ann; ; Game Design\nHato; ; ; ; Game Design\nDee Real; ; ; remote');
 
-    await people.fill('Ann Real; Annie; ann\nDee Real; ; ; remote');
+    await people.fill('Ann Real; Annie; ann; ; Game Design\nDee Real; ; ; remote\nEmily New; ; ; ; DA.ba\nBo Short; remote');
     await card.locator('input[name=team_name]').fill('Night Owls');
     await card.getByRole('button', { name: 'Save team' }).click();
 
     await expect.poll(() => sent).not.toBeNull();
     expect(sent).toEqual({ action: 'edit', id: 'a', notify: true, registration: { team_name: 'Night Owls', members: [
-        { real_name: 'Ann Real', nickname: 'Annie', discord: 'ann', remote: false },
-        { real_name: 'Dee Real', nickname: '', discord: '', remote: true },
+        { real_name: 'Ann Real', nickname: 'Annie', discord: 'ann', remote: false, program: 'Game Design' },
+        { real_name: 'Dee Real', nickname: '', discord: '', remote: true, program: '' },
+        { real_name: 'Emily New', nickname: '', discord: '', remote: false, program: 'DA.ba' },
+        { real_name: 'Bo Short', nickname: '', discord: '', remote: true, program: '' },
     ] } });
 });
 

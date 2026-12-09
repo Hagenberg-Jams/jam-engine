@@ -490,9 +490,11 @@ export async function handleAdminAction(request, env, deps, config) {
 
     // Registrations from an earlier form. The team gets the link to check them and to choose the names shown.
     if (input.action === 'create') {
-        const { errors, data } = validate({ ...input.registration, consent_privacy: true, consent_names: true }, config, { organisers: true });
-        if (errors.length > 0) {
-            return json(422, { error: 'validation', fields: errors });
+        const added = input.registration && typeof input.registration === 'object' ? input.registration : {};
+        const programs = resolvePrograms(Array.isArray(added.members) ? added.members : [], config);
+        const { errors, data } = validate({ ...added, members: programs.members, consent_privacy: true, consent_names: true }, config, { organisers: true });
+        if (errors.length > 0 || programs.errors.length > 0) {
+            return json(422, { error: 'validation', fields: [...errors, ...programs.errors] });
         }
 
         const status = input.status === 'pending' ? 'pending' : 'confirmed';
@@ -551,15 +553,44 @@ export async function handleAdminAction(request, env, deps, config) {
     return json(200, { registration: publicView(updated), mailed });
 }
 
+/** The code in the parentheses at the end of a programme, for example "MTD.ba", or else the whole programme. */
+export const programCode = (program) => (/\(([^()]+)\)\s*$/.exec(program)?.[1] ?? program).trim();
+
+/**
+ * Organisers may write a programme as in the config or as its code, in any case. Returns the members with the
+ * programme as in the config, and an error for each programme that is not in the config.
+ */
+export function resolvePrograms(members, config) {
+    const errors = [];
+    const resolved = members.map((member, index) => {
+        const value = text(member?.program, 120).toLowerCase();
+        if (value === '') {
+            return { ...member, program: '' };
+        }
+
+        const program = config.programs.find((candidate) => candidate.toLowerCase() === value || programCode(candidate).toLowerCase() === value);
+        if (!program) {
+            errors.push(`members.${index}.program`);
+        }
+
+        return { ...member, program: program ?? '' };
+    });
+
+    return { members: resolved, errors };
+}
+
 /**
  * Changes the team name and the people, also after the deadline, for example when someone leaves a team.
- * A person keeps the programme and the choice of the name shown, as long as the real name and the nickname stay the same.
+ * A person found by real name or Discord name keeps the choice of the name shown while the nickname stays the same,
+ * and the programme unless a new one is given.
  * Contact, wish, comment, status and the link stay as they are.
  */
 async function editTeam(input, registration, db, deps, env, config) {
     const changes = input.registration && typeof input.registration === 'object' ? input.registration : {};
-    const members = (Array.isArray(changes.members) ? changes.members : []).map((member) => {
-        const before = registration.members.find((person) => nameKey(person.real_name) === nameKey(member?.real_name)) ?? null;
+    const programs = resolvePrograms(Array.isArray(changes.members) ? changes.members : [], config);
+    // A person is recognised by the real name or the Discord name, so that adding a last name keeps the rest.
+    const members = programs.members.map((member) => {
+        const before = registration.members.find((person) => samePerson(person, { real_name: member?.real_name, discord: text(member?.discord, 40) })) ?? null;
         const nickname = text(member?.nickname, 60);
         const sameNickname = before !== null && nickname === before.nickname;
 
@@ -578,8 +609,8 @@ async function editTeam(input, registration, db, deps, env, config) {
         consent_privacy: true,
         consent_names: true,
     }, config, { organisers: true });
-    if (errors.length > 0) {
-        return json(422, { error: 'validation', fields: errors });
+    if (errors.length > 0 || programs.errors.length > 0) {
+        return json(422, { error: 'validation', fields: [...errors, ...programs.errors] });
     }
 
     const updated = await updateRegistration(db, registration, data, config, deps);

@@ -529,6 +529,37 @@ describe('admin: contact address, merging and warnings', () => {
         expect((await handleSelf(self(token), site, fakeDeps(), config)).status).toBe(200);
     });
 
+    it('recognises a person by the Discord name when the real name changes, and takes programmes by their code', async () => {
+        const long = { ...config, programs: ['Media Technology and Design (MTD.ba)', 'Digital Arts (DA.ba)'] };
+        const created = await handleCreate(post(team({ members: [{ program: 'Media Technology and Design (MTD.ba)', real_name: 'Florentin', discord: 'suendchen' }] })), site, fakeDeps(), long);
+        expect(created.status).toBe(201);
+        const id = site.JAM_DB.sqlite.prepare('SELECT id FROM registrations').get().id;
+        const members = [
+            { real_name: 'Florentin Habermaier', discord: 'suendchen' },
+            { real_name: 'Philipp Plappart', program: 'mtd.ba' },
+            { real_name: 'Emily Schiestek', program: 'Digital Arts (DA.ba)' },
+        ];
+        const response = await handleAdminAction(action({ id, action: 'edit', notify: false, registration: { team_name: 'Renamed', members } }), site, fakeDeps(), long);
+
+        expect((await response.json()).registration.members.map((member) => [member.real_name, member.program])).toEqual([
+            ['Florentin Habermaier', 'Media Technology and Design (MTD.ba)'],
+            ['Philipp Plappart', 'Media Technology and Design (MTD.ba)'],
+            ['Emily Schiestek', 'Digital Arts (DA.ba)'],
+        ]);
+
+        const unknown = await handleAdminAction(action({ id, action: 'edit', registration: { team_name: 'X', members: [{ real_name: 'A', program: 'XX.ba' }] } }), site, fakeDeps(), long);
+        expect(unknown.status).toBe(422);
+        expect((await unknown.json()).fields).toEqual(['members.0.program']);
+    });
+
+    it('takes programmes by their code when organisers add a registration', async () => {
+        const long = { ...config, programs: ['Media Technology and Design (MTD.ba)'] };
+        const body = { action: 'create', notify: false, registration: team({ members: [{ real_name: 'Ann', program: 'MTD.BA' }] }) };
+        const response = await handleAdminAction(action(body), site, fakeDeps(), long);
+
+        expect((await response.json()).registration.members[0].program).toBe('Media Technology and Design (MTD.ba)');
+    });
+
     it('checks the seats again when an edited team grows, and rejects an empty team or name', async () => {
         const { id } = await register({ members: [person('A'), person('B')] }, 'a');
         await register({ team_name: 'Other', members: [person('C'), person('D')] }, 'b');

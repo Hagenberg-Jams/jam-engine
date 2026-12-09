@@ -48,8 +48,8 @@
                     <input name="contact_email" type="email" required class="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1"></label>
                 <label class="block"><span class="font-semibold">People, one per line</span>
                     <textarea name="members" rows="5" required class="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 font-mono text-sm"
-                        placeholder="Real name; nickname; Discord; remote"></textarea>
-                    <span class="text-sm text-gray-600 dark:text-gray-400">Real name; nickname; Discord; remote. Only the real name is needed. With a nickname, the nickname is shown. Write "remote" at the end for people who only take part remotely.</span></label>
+                        placeholder="Real name; nickname; Discord; remote; programme"></textarea>
+                    <span class="text-sm text-gray-600 dark:text-gray-400">Real name; nickname; Discord; remote; programme. Only the real name is needed. With a nickname, the nickname is shown. Write "remote" for people who only take part remotely, and the programme as its code, for example "Ann Real; ; ; ; MTD.ba".</span></label>
                 <label class="block"><span class="font-semibold">Comment</span>
                     <input name="comment" class="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1"></label>
                 <div class="flex flex-wrap gap-4">
@@ -184,19 +184,31 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // People as lines of "Real name; nickname; Discord; remote", for adding and editing a team.
+    // People as lines of "Real name; nickname; Discord; remote; programme", for adding and editing a team.
+    // Short lines like "Real name; remote" still work. The programme can be its code, for example MTD.ba.
     function parseMembers(value) {
         return value.split('\n').map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
             var parts = line.split(';').map(function (part) { return part.trim(); });
-            var remote = parts.length > 1 && parts[parts.length - 1].toLowerCase() === 'remote';
-            if (remote) { parts.pop(); }
-            return { real_name: parts[0] || '', nickname: parts[1] || '', discord: parts[2] || '', remote: remote };
+            var remote = false;
+            var program = '';
+            if (parts.length > 1 && parts.length < 4 && parts[parts.length - 1].toLowerCase() === 'remote') {
+                remote = true;
+                parts.pop();
+            } else {
+                remote = (parts[3] || '').toLowerCase() === 'remote';
+                program = parts[4] || '';
+            }
+            return { real_name: parts[0] || '', nickname: parts[1] || '', discord: parts[2] || '', remote: remote, program: program };
         });
     }
 
+    function programCode(program) {
+        var match = /\(([^()]+)\)\s*$/.exec(program || '');
+        return (match ? match[1] : program || '').trim();
+    }
+
     function memberLine(member) {
-        var parts = [member.real_name, member.nickname, member.discord];
-        if (member.remote) { return parts.join('; ') + '; remote'; }
+        var parts = [member.real_name, member.nickname, member.discord, member.remote ? 'remote' : '', programCode(member.program)];
         while (parts.length > 1 && !parts[parts.length - 1]) { parts.pop(); }
         return parts.join('; ');
     }
@@ -211,8 +223,8 @@ document.addEventListener('DOMContentLoaded', function () {
         people.rows = Math.max(3, registration.members.length + 1);
         people.value = registration.members.map(memberLine).join('\n');
         form.append(element('label', 'text-sm', 'Team name'), name, people,
-            element('span', 'text-sm text-gray-600 dark:text-gray-400 w-full', 'One person per line: Real name; nickname; Discord; remote. '
-                + 'People keep their programme and the name shown as long as real name and nickname stay the same. The team keeps its seats if it does not grow.'),
+            element('span', 'text-sm text-gray-600 dark:text-gray-400 w-full', 'One person per line: Real name; nickname; Discord; remote; programme, for example "Ann Real; ; ann; ; MTD.ba". '
+                + 'People are recognised by real name or Discord name and keep the name shown and, without a new one, their programme. The team keeps its seats if it does not grow.'),
             element('button', '{{ $button }} border-primary-600', 'Save team'));
         form.addEventListener('submit', function (event) {
             event.preventDefault();
