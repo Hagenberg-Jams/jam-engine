@@ -13,7 +13,7 @@ namespace HagenbergJams\JamEngine\Discord;
  * @phpstan-import-type Role from DiscordApi
  * @phpstan-import-type Overwrite from DiscordApi
  * @phpstan-import-type Member from DiscordApi
- * @phpstan-type Step array{action: string, label: string, name: string, id?: string, category?: string, role?: string, allow?: int, type?: int, overwrites?: array<int, Overwrite>}
+ * @phpstan-type Step array{action: string, label: string, name: string, id?: string, category?: string, role?: string, allow?: int, type?: int, color?: int, overwrites?: array<int, Overwrite>}
  */
 class Planner
 {
@@ -21,12 +21,16 @@ class Planner
      * Each team gets a role, a text and a voice channel in the category of the year, and its role moderates both
      * channels. What exists already (by name) is kept, a missing permission is added.
      *
+     * A role gets the color of the team, see Names::color(). A role that exists keeps the color it has, only a role
+     * without one gets it.
+     *
      * @param array<int, string> $teams Team names
      * @param array<int, Channel> $channels
      * @param array<int, Role> $roles
+     * @param array<int, string> $palette Colors to go round, default: a color of its own for each team
      * @return array<int, Step>
      */
-    public static function setup(array $teams, array $channels, array $roles, string $categoryPattern, int $year, bool $hoist = false): array
+    public static function setup(array $teams, array $channels, array $roles, string $categoryPattern, int $year, bool $hoist = false, array $palette = []): array
     {
         $steps = [];
         $categories = [];
@@ -45,8 +49,12 @@ class Planner
             $category = Names::category($categoryPattern, $year, intdiv($index, $perCategory));
             $role = self::byName($roles, $name);
 
+            $color = Names::color($index, $palette);
+            $hex = sprintf('#%06X', $color);
             if ($role === null) {
-                $steps[] = ['action' => 'role', 'label' => "Create role {$name}" . ($hoist ? ' (shown separately)' : ''), 'name' => $name];
+                $steps[] = ['action' => 'role', 'label' => "Create role {$name} in {$hex}" . ($hoist ? ' (shown separately)' : ''), 'name' => $name, 'color' => $color];
+            } elseif ($role['color'] === 0) {
+                $steps[] = ['action' => 'color', 'label' => "Color role {$name} {$hex}", 'name' => $name, 'id' => $role['id'], 'color' => $color];
             }
 
             foreach ([[DiscordApi::TEXT, $text, Permissions::teamText(), "#{$text}"], [DiscordApi::VOICE, $name, Permissions::teamVoice(), "voice channel {$name}"]] as [$type, $channelName, $allow, $label]) {

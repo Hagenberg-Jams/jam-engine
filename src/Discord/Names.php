@@ -69,6 +69,39 @@ class Names
         return trim((string) preg_replace('/#\d{4}$/', '', $name));
     }
 
+    /**
+     * The color of the role of the team at $index: round robin through $palette (hex like #1ABC9C), or else a color of
+     * its own. Those spread the hue by the golden angle, so that neighbours differ, with a saturation and lightness
+     * that read well on the light and the dark theme of Discord.
+     *
+     * @param array<int, string> $palette
+     */
+    public static function color(int $index, array $palette = []): int
+    {
+        $palette = array_values(array_filter(array_map(fn(string $hex): string => ltrim(trim($hex), '#'), $palette), fn(string $hex): bool => preg_match('/^[0-9a-f]{6}$/i', $hex) === 1));
+        if ($palette !== []) {
+            return (int) hexdec($palette[$index % count($palette)]);
+        }
+
+        $hue = fmod(15 + $index * 137.508, 360) / 360;
+        [$saturation, $lightness] = [0.65, 0.58];
+        $q = $lightness + $saturation - $lightness * $saturation;
+        $p = 2 * $lightness - $q;
+        $channel = function (float $t) use ($p, $q): int {
+            $t = $t < 0 ? $t + 1 : ($t > 1 ? $t - 1 : $t);
+            $value = match (true) {
+                $t < 1 / 6 => $p + ($q - $p) * 6 * $t,
+                $t < 1 / 2 => $q,
+                $t < 2 / 3 => $p + ($q - $p) * (2 / 3 - $t) * 6,
+                default => $p,
+            };
+
+            return (int) round($value * 255);
+        };
+
+        return ($channel($hue + 1 / 3) << 16) | ($channel($hue) << 8) | $channel($hue - 1 / 3);
+    }
+
     /** Emoji for the reaction roles: the letters 🇦 to 🇿, then 0️⃣ to 9️⃣, then none. */
     public static function emoji(int $index): string
     {

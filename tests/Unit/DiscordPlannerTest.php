@@ -12,9 +12,9 @@ function discordChannel(string $id, string $name, int $type, ?string $parent = n
     return ['id' => $id, 'name' => $name, 'type' => $type, 'parent_id' => $parent, 'position' => (int) $id, 'permission_overwrites' => $overwrites];
 }
 
-function discordRole(string $id, string $name, bool $managed = false): array
+function discordRole(string $id, string $name, bool $managed = false, int $color = 0): array
 {
-    return ['id' => $id, 'name' => $name, 'position' => 1, 'managed' => $managed];
+    return ['id' => $id, 'name' => $name, 'position' => 1, 'managed' => $managed, 'color' => $color];
 }
 
 it('names channels and roles of a team so that Discord keeps them as they are', function (): void {
@@ -35,11 +35,11 @@ it('plans a category, a role and two channels for each team on an empty server',
     $steps = Planner::setup(['Pixel Pirates', 'Nocturnal Ducks'], [], [discordRole('1', '@everyone')], 'Teams {year}', 2026);
 
     expect(array_column($steps, 'label'))->toBe([
-        'Create role Pixel Pirates',
+        sprintf('Create role Pixel Pirates in #%06X', Names::color(0)),
         'Create category Teams 2026',
         'Create #pixel-pirates in Teams 2026',
         'Create voice channel Pixel Pirates in Teams 2026',
-        'Create role Nocturnal Ducks',
+        sprintf('Create role Nocturnal Ducks in #%06X', Names::color(1)),
         'Create #nocturnal-ducks in Teams 2026',
         'Create voice channel Nocturnal Ducks in Teams 2026',
     ])
@@ -54,7 +54,7 @@ it('plans nothing when everything exists, and adds a missing permission', functi
         discordChannel('11', 'pixel-pirates', DiscordApi::TEXT, '10', [$text]),
         discordChannel('12', 'Pixel Pirates', DiscordApi::VOICE, '10'),
     ];
-    $roles = [discordRole('1', '@everyone'), discordRole('20', 'Pixel Pirates')];
+    $roles = [discordRole('1', '@everyone'), discordRole('20', 'Pixel Pirates', color: 0x123456)];
 
     $steps = Planner::setup(['Pixel Pirates'], $channels, $roles, 'Teams {year}', 2026);
     expect($steps)->toHaveCount(1)
@@ -179,4 +179,21 @@ it('gives the members of the teams the alumni role before it deletes the team ro
         ->and(array_search('Give Game Jam Alum to Pete (user501)', $labels, true))->toBeLessThan(array_search('Delete role Pixel Pirates', $labels, true))
         ->and($plan['missing'])->toBe([])
         ->and(Planner::archive(['Team Channels'], $channels, $roles, '1', 'Archive {year}', 2025, [], $members, 'Alumni')['missing'])->toBe(['role Alumni']);
+});
+
+it('gives each team role a color of its own, or goes round the colors of the config, and colors only roles without one', function (): void {
+    $colors = array_map(fn(int $index): int => Names::color($index), range(0, 22));
+
+    expect(array_unique($colors))->toHaveCount(23)
+        ->and(Names::color(0, ['#ff0000', '00FF00', 'nope']))->toBe(0xFF0000)
+        ->and(Names::color(3, ['#ff0000', '00FF00']))->toBe(0x00FF00);
+
+    $channels = [
+        discordChannel('10', 'Teams 2026', DiscordApi::CATEGORY),
+        discordChannel('11', 'pixel-pirates', DiscordApi::TEXT, '10', [['id' => '20', 'type' => 0, 'allow' => (string) Permissions::teamText(), 'deny' => '0']]),
+        discordChannel('12', 'Pixel Pirates', DiscordApi::VOICE, '10', [['id' => '20', 'type' => 0, 'allow' => (string) Permissions::teamVoice(), 'deny' => '0']]),
+    ];
+    $steps = Planner::setup(['Pixel Pirates'], $channels, [discordRole('20', 'Pixel Pirates')], 'Teams {year}', 2026, palette: ['#ABCDEF']);
+
+    expect($steps)->toBe([['action' => 'color', 'label' => 'Color role Pixel Pirates #ABCDEF', 'name' => 'Pixel Pirates', 'id' => '20', 'color' => 0xABCDEF]]);
 });

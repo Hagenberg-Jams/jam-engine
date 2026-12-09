@@ -156,6 +156,9 @@ return [
         'archive_category' => 'Archive {year}',
         // Whether the member list shows the teams separately.
         'hoist_roles' => false,
+        // Colors of the team roles, round robin, for example ['#1ABC9C', '#3498DB']. Empty: a color of its own for each team.
+        // Roles keep a color they have, only roles without one get it.
+        'role_colors' => [],
         // Role names that jam:discord-archive never deletes, even when a team channel has the same name.
         'keep_roles' => [],
         // A role for former participants: jam:discord-archive gives it to the members of the teams before it deletes

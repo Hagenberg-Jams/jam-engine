@@ -45,7 +45,7 @@ class FakeDiscordApi implements DiscordApi
         $this->botPosition = is_numeric($data['bot_position'] ?? null) ? (int) $data['bot_position'] : 1000;
 
         if (!in_array($this->guild, array_column($this->roles, 'id'), true)) {
-            array_unshift($this->roles, ['id' => $this->guild, 'name' => '@everyone', 'position' => 0, 'managed' => false]);
+            array_unshift($this->roles, ['id' => $this->guild, 'name' => '@everyone', 'position' => 0, 'managed' => false, 'color' => 0]);
         }
     }
 
@@ -89,6 +89,20 @@ class FakeDiscordApi implements DiscordApi
         }
         unset($member);
         $this->save("delete role {$role['name']}");
+    }
+
+    public function modifyRole(string $id, array $data): void
+    {
+        foreach ($this->roles as $index => $role) {
+            if ($role['id'] === $id) {
+                $this->roles[$index] = HttpDiscordApi::role($data + $role);
+                $this->save("modify role {$role['name']}");
+
+                return;
+            }
+        }
+
+        throw new RuntimeException("Unknown role {$id}");
     }
 
     public function createChannel(array $data): array

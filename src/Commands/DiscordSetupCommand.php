@@ -39,11 +39,12 @@ class DiscordSetupCommand extends DiscordCommand
 
         $pattern = $this->setting('teams_category', 'Teams {year}');
         $hoist = (bool) config('jam.discord.hoist_roles', false);
+        $palette = array_values(array_map(fn(mixed $color): string => is_scalar($color) ? (string) $color : '', (array) config('jam.discord.role_colors', [])));
 
         try {
             $channels = $api->channels();
             $roles = $api->roles();
-            $steps = Planner::setup($teams, $channels, $roles, $pattern, $year, $hoist);
+            $steps = Planner::setup($teams, $channels, $roles, $pattern, $year, $hoist, $palette);
 
             if ($steps === []) {
                 $this->info(count($teams) . " teams, everything is set up on Discord.");
@@ -64,7 +65,10 @@ class DiscordSetupCommand extends DiscordCommand
                 foreach ($steps as $step) {
                     switch ($step['action']) {
                         case 'role':
-                            $roleIds[$step['name']] = $api->createRole(['name' => $step['name'], 'mentionable' => true, 'hoist' => $hoist, 'permissions' => '0'])['id'];
+                            $roleIds[$step['name']] = $api->createRole(['name' => $step['name'], 'mentionable' => true, 'hoist' => $hoist, 'permissions' => '0', 'color' => $step['color'] ?? 0])['id'];
+                            break;
+                        case 'color':
+                            $api->modifyRole($step['id'] ?? '', ['color' => $step['color'] ?? 0]);
                             break;
                         case 'category':
                             $categories[$step['name']] = $api->createChannel(['name' => $step['name'], 'type' => DiscordApi::CATEGORY]);

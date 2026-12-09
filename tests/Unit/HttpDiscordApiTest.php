@@ -26,8 +26,8 @@ it('waits and tries again when Discord limits the rate', function (): void {
     ], $history);
 
     expect($api->roles())->toBe([
-        ['id' => '42', 'name' => '@everyone', 'position' => 0, 'managed' => false],
-        ['id' => '7', 'name' => 'Team', 'position' => 1, 'managed' => true],
+        ['id' => '42', 'name' => '@everyone', 'position' => 0, 'managed' => false, 'color' => 0],
+        ['id' => '7', 'name' => 'Team', 'position' => 1, 'managed' => true, 'color' => 0],
     ])
         ->and($history)->toHaveCount(2)
         ->and((string) $history[1]['request']->getUri())->toBe('guilds/42/roles')

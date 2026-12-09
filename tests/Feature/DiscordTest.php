@@ -34,6 +34,7 @@ it('sets up a role and two channels per team, and changes nothing on a second ru
     expect($run->getExitCode())->toBe(0, $run->getOutput() . $run->getErrorOutput())
         ->and(array_column($state['channels'], 'name'))->toBe(['Teams 2026', 'pixel-pirates', 'Pixel Pirates', 'santas-reindeers', "Santa's Reindeers"])
         ->and(array_column($state['roles'], 'name'))->toBe(['@everyone', 'Pixel Pirates', "Santa's Reindeers"])
+        ->and($state['roles'][1]['color'])->toBeGreaterThan(0)->not->toBe($state['roles'][2]['color'])
         ->and($state['channels'][1]['parent_id'])->toBe($state['channels'][0]['id'])
         ->and($state['channels'][1]['permission_overwrites'][0]['id'])->toBe($state['roles'][1]['id'])
         ->and($run->getOutput())->toContain('Message 1:')->toContain("🇧  Santa's Reindeers");

@@ -57,6 +57,11 @@ class HttpDiscordApi implements DiscordApi
         $this->request('DELETE', "guilds/{$this->guild}/roles/{$id}");
     }
 
+    public function modifyRole(string $id, array $data): void
+    {
+        $this->request('PATCH', "guilds/{$this->guild}/roles/{$id}", $data);
+    }
+
     public function createChannel(array $data): array
     {
         return self::channel($this->request('POST', "guilds/{$this->guild}/channels", $data));
@@ -204,6 +209,7 @@ class HttpDiscordApi implements DiscordApi
             'name' => self::string($data['name'] ?? ''),
             'position' => self::int($data['position'] ?? 0),
             'managed' => (bool) ($data['managed'] ?? false),
+            'color' => self::int($data['color'] ?? 0),
         ];
     }
 
