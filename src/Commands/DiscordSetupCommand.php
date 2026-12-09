@@ -12,7 +12,8 @@ use Throwable;
 /**
  * Gives each team of `_data/teams/{year}.yaml` a role, a text and a voice channel on Discord, in the category
  * `Teams {year}`. Everyone can use every team channel, the team moderates its own. A second run only adds what is
- * missing. At the end it lists an emoji per role for reaction roles, for example with MEE6.
+ * missing. With `discord.alumni_role`, the team roles are sorted right above that role. At the end it lists an emoji
+ * per role for reaction roles, for example with MEE6.
  *
  * @phpstan-import-type Overwrite from DiscordApi
  */
@@ -38,11 +39,12 @@ class DiscordSetupCommand extends DiscordCommand
 
         $pattern = $this->setting('teams_category', 'Teams {year}');
         $hoist = (bool) config('jam.discord.hoist_roles', false);
+        $palette = array_values(array_map(fn(mixed $color): string => is_scalar($color) ? (string) $color : '', (array) config('jam.discord.role_colors', [])));
 
         try {
             $channels = $api->channels();
             $roles = $api->roles();
-            $steps = Planner::setup($teams, $channels, $roles, $pattern, $year, $hoist);
+            $steps = Planner::setup($teams, $channels, $roles, $pattern, $year, $hoist, $palette);
 
             if ($steps === []) {
                 $this->info(count($teams) . " teams, everything is set up on Discord.");
@@ -63,7 +65,10 @@ class DiscordSetupCommand extends DiscordCommand
                 foreach ($steps as $step) {
                     switch ($step['action']) {
                         case 'role':
-                            $roleIds[$step['name']] = $api->createRole(['name' => $step['name'], 'mentionable' => true, 'hoist' => $hoist, 'permissions' => '0'])['id'];
+                            $roleIds[$step['name']] = $api->createRole(['name' => $step['name'], 'mentionable' => true, 'hoist' => $hoist, 'permissions' => '0', 'color' => $step['color'] ?? 0])['id'];
+                            break;
+                        case 'color':
+                            $api->modifyRole($step['id'] ?? '', ['color' => $step['color'] ?? 0]);
                             break;
                         case 'category':
                             $categories[$step['name']] = $api->createChannel(['name' => $step['name'], 'type' => DiscordApi::CATEGORY]);
@@ -82,6 +87,8 @@ class DiscordSetupCommand extends DiscordCommand
                 }
                 $this->info('Done: ' . count($steps) . ' changes.');
             }
+
+            $this->sortRoles($api, $teams);
         } catch (Throwable $exception) {
             $this->error($exception->getMessage());
 
@@ -91,6 +98,29 @@ class DiscordSetupCommand extends DiscordCommand
         $this->reactionRoles($teams);
 
         return 0;
+    }
+
+    /**
+     * Puts the team roles right above the alumni role, so that the member list shows this year's teams first.
+     *
+     * @param array<int, string> $teams
+     */
+    protected function sortRoles(DiscordApi $api, array $teams): void
+    {
+        $alumni = $this->setting('alumni_role', '');
+        if ($alumni === '') {
+            return;
+        }
+
+        $positions = Planner::rolePositions($api->roles(), $teams, $alumni, $api->botPosition());
+        if ($positions === null) {
+            $this->warn("The team roles cannot be sorted above {$alumni}: drag the role of the bot higher in the server settings and run this again.");
+        } elseif ($positions !== []) {
+            $this->line(($this->dryRun() ? 'Would sort' : 'Sorting') . " the team roles above {$alumni}.");
+            if (!$this->dryRun()) {
+                $api->setRolePositions($positions);
+            }
+        }
     }
 
     /**

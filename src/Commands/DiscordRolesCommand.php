@@ -14,20 +14,26 @@ use Throwable;
  * Gives the people of each team its role on Discord, by the Discord names in the registrations. It reads the CSV
  * export of the admin page of the registrations, which stays in `_input/` and out of the repo. People it cannot find
  * on the server take their role themselves, for example with reaction roles. A second run only adds missing roles.
+ * `--role` gives everyone in the file one role instead, for example the alumni role from a list of an earlier year.
  */
 class DiscordRolesCommand extends DiscordCommand
 {
     protected $signature = 'jam:discord-roles
                             {--year= : Year of the jam, default: the latest}
                             {--csv= : The CSV export of the registrations, default: _input/registrations-{year}.csv}
+                            {--role= : Give everyone in the file this role instead of the role of their team}
                             {--dry-run : Only show what would change}';
 
     protected $description = 'Give the people of each team its Discord role, by the Discord names of the registrations';
 
     public function handle(): int
     {
+        $option = $this->option('role');
+        $fixed = is_string($option) && $option !== '' ? $option : null;
+
+        // With --role, the teams do not matter, so a list of an earlier year works without its teams file.
         $year = $this->year();
-        $teams = $year !== null ? $this->teams($year) : null;
+        $teams = $year !== null && $fixed === null ? $this->teams($year) : [];
         if ($year === null || $teams === null) {
             return 1;
         }
@@ -53,8 +59,13 @@ class DiscordRolesCommand extends DiscordCommand
         $counts = [];
         try {
             $roles = $api->roles();
+            if ($fixed !== null && Planner::byName($roles, $fixed) === null) {
+                $this->error("No role {$fixed} on the server.");
+
+                return 1;
+            }
             foreach ($people as [$team, $discord]) {
-                $name = $teamNames[Str::slug($team)] ?? null;
+                $name = $fixed ?? $teamNames[Str::slug($team)] ?? null;
                 $role = $name !== null ? Planner::byName($roles, $name) : null;
                 $status = match (true) {
                     $name === null => 'team not in the list',
@@ -62,7 +73,7 @@ class DiscordRolesCommand extends DiscordCommand
                     default => $this->assign($api, $role['id'], Names::discord($discord)),
                 };
                 $counts[$status] = ($counts[$status] ?? 0) + 1;
-                $rows[] = [$name ?? $team, $discord, $status];
+                $rows[] = [$fixed !== null ? $team : ($name ?? $team), $discord, $status];
             }
         } catch (Throwable $exception) {
             $this->error($exception->getMessage());

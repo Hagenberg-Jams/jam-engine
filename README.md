@@ -223,8 +223,9 @@ php hyde jam:discord-roles                # gives people their team role, from _
 php hyde jam:discord-archive              # after the jam: archive the team channels
 ```
 
-- **Setup:** Each team gets a role with its name, `#<slug>` and a voice channel with its name in the category `Teams YYYY` (a second one, `Teams YYYY (2)`, after 25 teams: a category holds 50 channels). Everyone can see, write and talk in every team channel. The team moderates its own: it deletes and pins messages, mutes, deafens and disconnects people in its voice channel, and with Manage Permissions it can shut a single person out of its channels. A second run only adds what is missing, so run it again when teams are added. Renamed teams get new channels, so do not rename a team once its channels exist. At the end the command lists an emoji per role (🇦, 🇧, …) in blocks of at most 20, the limit of reactions on a message, for reaction roles in a bot such as MEE6.
+- **Setup:** Each team gets a role with its name, `#<slug>` and a voice channel with its name in the category `Teams YYYY` (a second one, `Teams YYYY (2)`, after 25 teams: a category holds 50 channels). Everyone can see, write and talk in every team channel. The team moderates its own: it deletes and pins messages, mutes, deafens and disconnects people in its voice channel, and with Manage Permissions it can shut a single person out of its channels. Each role gets a color: a color of its own per team, or round robin through `discord.role_colors`. A role keeps a color it has, a role without one gets it. A second run only adds what is missing, so run it again when teams are added. Renamed teams get new channels, so do not rename a team once its channels exist. At the end the command lists an emoji per role (🇦, 🇧, …) in blocks of at most 20, the limit of reactions on a message, for reaction roles in a bot such as MEE6.
 - **Roles:** Export the CSV on the admin page of the registrations and save it as `_input/registrations-YYYY.csv` (`_input/` stays out of the repo, the file holds real names). The command looks up each Discord name on the server, by username or else by display name or nickname, and gives the person the role of the team, matched by its slug. It skips cancelled registrations. It reports people who are not on the server (yet), names that fit several members, and teams that are not in the list. Run it again once more people have joined. `--csv=<file>` reads another file.
+- **Former participants (optional):** With `discord.alumni_role`, for example `Game Jam Alum`, `jam:discord-archive` first gives that role to every member of a team, and `jam:discord-setup` sorts the team roles right above it. For a list of an earlier year, `jam:discord-roles --role="Game Jam Alum" --csv=<file>` gives one role to everyone in a CSV file with the columns Team and Discord.
 - **Archive:** It moves the text channels of `Teams YYYY` to the category `Archive YYYY`, synced with its permissions, and deletes the voice channels, the team roles and the empty category. A missing archive category takes the permissions of the newest `Archive …` category there is, so it is hidden the same way; without one, it is hidden from @everyone. A role counts as a team role when its name is the name of one of the channels. Bot roles, roles in the permissions of the categories and `discord.keep_roles` stay. `--category="<name>"` archives other categories, for example of a year before these commands, with `--year` for the archive. It always shows its changes and asks first, unless `--force`.
 - `--year` takes another jam than the latest, `--dry-run` only shows the changes.
 
@@ -233,15 +234,17 @@ php hyde jam:discord-archive              # after the jam: archive the team chan
     'teams_category' => 'Teams {year}',
     'archive_category' => 'Archive {year}',
     'hoist_roles' => false,            // show the teams separately in the member list
+    'role_colors' => [],               // round robin, e.g. ['#1ABC9C', '#3498DB']; empty: a color of its own per team
     'keep_roles' => ['Orga'],          // never deleted by jam:discord-archive
+    'alumni_role' => 'Game Jam Alum',  // for the members of the teams when archiving, below the team roles
 ],
 ```
 
 ### Discord setup
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications), and under **Bot** turn on **Server Members Intent**: `jam:discord-roles` searches the members with it.
-2. Invite the bot with the scope `bot` and the permissions Manage Roles, Manage Channels, View Channels, and the ones it gives the teams, because Discord only lets it grant what it has: Manage Messages, Pin Messages, Mute Members, Deafen Members and Move Members (`https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=2251800111490064`).
-3. In the server settings, drag the role of the bot above the team roles. A bot for reaction roles needs its role above them as well.
+2. Invite the bot with the scope `bot` and the permission Administrator (`https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=8`). Discord only lets administrators grant Manage Permissions in a channel, which the teams get, and the bot reads the hidden archive with it.
+3. In the server settings, drag the role of the bot above the team roles and the alumni role. A bot for reaction roles needs its role above the team roles as well.
 4. Put `DISCORD_BOT_TOKEN` (Bot, Reset Token) and `DISCORD_GUILD_ID` (right click on the server with developer mode on, Copy Server ID) into the `.env` of the site.
 
 ## Deployment

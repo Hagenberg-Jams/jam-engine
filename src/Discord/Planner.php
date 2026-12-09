@@ -12,7 +12,8 @@ namespace HagenbergJams\JamEngine\Discord;
  * @phpstan-import-type Channel from DiscordApi
  * @phpstan-import-type Role from DiscordApi
  * @phpstan-import-type Overwrite from DiscordApi
- * @phpstan-type Step array{action: string, label: string, name: string, id?: string, category?: string, role?: string, allow?: int, type?: int, overwrites?: array<int, Overwrite>}
+ * @phpstan-import-type Member from DiscordApi
+ * @phpstan-type Step array{action: string, label: string, name: string, id?: string, category?: string, role?: string, allow?: int, type?: int, color?: int, overwrites?: array<int, Overwrite>}
  */
 class Planner
 {
@@ -20,12 +21,16 @@ class Planner
      * Each team gets a role, a text and a voice channel in the category of the year, and its role moderates both
      * channels. What exists already (by name) is kept, a missing permission is added.
      *
+     * A role gets the color of the team, see Names::color(). A role that exists keeps the color it has, only a role
+     * without one gets it.
+     *
      * @param array<int, string> $teams Team names
      * @param array<int, Channel> $channels
      * @param array<int, Role> $roles
+     * @param array<int, string> $palette Colors to go round, default: a color of its own for each team
      * @return array<int, Step>
      */
-    public static function setup(array $teams, array $channels, array $roles, string $categoryPattern, int $year, bool $hoist = false): array
+    public static function setup(array $teams, array $channels, array $roles, string $categoryPattern, int $year, bool $hoist = false, array $palette = []): array
     {
         $steps = [];
         $categories = [];
@@ -44,8 +49,12 @@ class Planner
             $category = Names::category($categoryPattern, $year, intdiv($index, $perCategory));
             $role = self::byName($roles, $name);
 
+            $color = Names::color($index, $palette);
+            $hex = sprintf('#%06X', $color);
             if ($role === null) {
-                $steps[] = ['action' => 'role', 'label' => "Create role {$name}" . ($hoist ? ' (shown separately)' : ''), 'name' => $name];
+                $steps[] = ['action' => 'role', 'label' => "Create role {$name} in {$hex}" . ($hoist ? ' (shown separately)' : ''), 'name' => $name, 'color' => $color];
+            } elseif ($role['color'] === 0) {
+                $steps[] = ['action' => 'color', 'label' => "Color role {$name} {$hex}", 'name' => $name, 'id' => $role['id'], 'color' => $color];
             }
 
             foreach ([[DiscordApi::TEXT, $text, Permissions::teamText(), "#{$text}"], [DiscordApi::VOICE, $name, Permissions::teamVoice(), "voice channel {$name}"]] as [$type, $channelName, $allow, $label]) {
@@ -82,10 +91,14 @@ class Planner
      * @param array<int, string> $sources Names of the categories to archive
      * @param array<int, Channel> $channels
      * @param array<int, Role> $roles
+     * Before the team roles go, every member of a team gets the role $alumni, if given: a badge for former
+     * participants. A member gets it once, also with several team roles.
+     *
      * @param array<int, string> $keep Role names that are never deleted
+     * @param array<int, Member> $members
      * @return array{steps: array<int, Step>, kept: array<int, string>, missing: array<int, string>}
      */
-    public static function archive(array $sources, array $channels, array $roles, string $guildId, string $archivePattern, int $year, array $keep = []): array
+    public static function archive(array $sources, array $channels, array $roles, string $guildId, string $archivePattern, int $year, array $keep = [], array $members = [], ?string $alumni = null): array
     {
         $steps = [];
         $kept = [];
@@ -102,7 +115,7 @@ class Planner
             if (isset($byName[$source])) {
                 $sourceCategories[$byName[$source]['id']] = $byName[$source];
             } else {
-                $missing[] = $source;
+                $missing[] = "category {$source}";
             }
         }
 
@@ -155,6 +168,15 @@ class Planner
         $keepKeys = array_map(fn(string $role): string => mb_strtolower($role), $keep);
         $teamKeys = array_flip(array_filter(array_map(fn(array $channel): string => Names::key($channel['name']), $children)));
 
+        $alumniRole = $alumni !== null && $alumni !== '' ? self::byName($roles, $alumni) : null;
+        if ($alumni !== null && $alumni !== '' && $alumniRole === null) {
+            $missing[] = "role {$alumni}";
+        }
+        if ($alumniRole !== null) {
+            $protected[] = $alumniRole['id'];
+        }
+
+        $deleted = [];
         foreach ($roles as $role) {
             if (!isset($teamKeys[Names::key($role['name'])])) {
                 continue;
@@ -164,14 +186,94 @@ class Planner
 
                 continue;
             }
-            $steps[] = ['action' => 'delete_role', 'label' => "Delete role {$role['name']}", 'name' => $role['name'], 'id' => $role['id']];
+            $deleted[$role['id']] = ['action' => 'delete_role', 'label' => "Delete role {$role['name']}", 'name' => $role['name'], 'id' => $role['id']];
         }
+
+        if ($alumniRole !== null) {
+            foreach ($members as $member) {
+                if (array_intersect($member['roles'], array_keys($deleted)) !== [] && !in_array($alumniRole['id'], $member['roles'], true)) {
+                    $name = $member['nick'] ?? $member['user']['global_name'] ?? $member['user']['username'];
+                    $steps[] = ['action' => 'add_role', 'label' => "Give {$alumniRole['name']} to {$name} ({$member['user']['username']})", 'name' => $member['user']['username'], 'id' => $member['user']['id'], 'role' => $alumniRole['id']];
+                }
+            }
+        }
+        $steps = [...$steps, ...array_values($deleted)];
 
         foreach ($sourceCategories as $category) {
             $steps[] = ['action' => 'delete_channel', 'label' => "Delete the empty category {$category['name']}", 'name' => $category['name'], 'id' => $category['id']];
         }
 
         return ['steps' => $steps, 'kept' => $kept, 'missing' => $missing];
+    }
+
+    /**
+     * New positions that put the team roles right above the role $below, the first team on top, for example above a
+     * role of former participants. Only roles below the bot move, onto the positions they hold now, because a bot
+     * cannot move roles above its own. Empty when the order is right or $below does not exist, null when the roles
+     * below the bot have no room to be sorted (gaps and duplicates of positions are kept).
+     *
+     * @param array<int, Role> $roles
+     * @param array<int, string> $teams
+     * @return array<int, array{id: string, position: int}>|null
+     */
+    public static function rolePositions(array $roles, array $teams, string $below, int $botPosition): ?array
+    {
+        $anchor = self::byName($roles, $below);
+        if ($anchor === null) {
+            return [];
+        }
+
+        $teamRoles = [];
+        foreach ($teams as $team) {
+            $role = self::byName($roles, Names::team($team));
+            if ($role !== null && $role['id'] !== $anchor['id']) {
+                $teamRoles[$role['id']] = $role;
+            }
+        }
+
+        // The roles the bot can move, from the bottom up, in the order Discord shows them.
+        $movable = array_values(array_filter($roles, fn(array $role): bool => $role['position'] > 0 && $role['position'] < $botPosition));
+        usort($movable, fn(array $a, array $b): int => [$a['position'], strlen($a['id']), $a['id']] <=> [$b['position'], strlen($b['id']), $b['id']]);
+        if ($teamRoles === [] || !in_array($anchor['id'], array_column($movable, 'id'), true)
+            || count(array_intersect_key($teamRoles, array_flip(array_column($movable, 'id')))) !== count($teamRoles)) {
+            return $teamRoles === [] ? [] : null;
+        }
+
+        $order = [];
+        foreach ($movable as $role) {
+            if (isset($teamRoles[$role['id']])) {
+                continue;
+            }
+            $order[] = $role;
+            if ($role['id'] === $anchor['id']) {
+                $order = [...$order, ...array_reverse(array_values($teamRoles))];
+            }
+        }
+
+        // The positions there are, made strictly increasing so that the order is clear.
+        $positions = [];
+        $last = 0;
+        foreach (array_column($movable, 'position') as $position) {
+            $last = max($position, $last + 1);
+            $positions[] = $last;
+        }
+        if ($last >= $botPosition) {
+            return null;
+        }
+
+        $changes = [];
+        foreach ($order as $index => $role) {
+            if ($role['position'] !== $positions[$index]) {
+                $changes[] = ['id' => $role['id'], 'position' => $positions[$index]];
+            }
+        }
+
+        // Duplicates of positions can hide a wrong order, so the whole order is sent once anything moves.
+        if ($changes !== []) {
+            $changes = array_map(fn(array $role, int $index): array => ['id' => $role['id'], 'position' => $positions[$index]], $order, array_keys($order));
+        }
+
+        return $changes;
     }
 
     /**

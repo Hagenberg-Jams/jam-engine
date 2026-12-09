@@ -9,11 +9,11 @@ namespace HagenbergJams\JamEngine\Discord;
  *
  * A channel is an array with id, name, type, parent_id, position and permission_overwrites
  * (each with id, type 0 for a role or 1 for a member, allow and deny as strings of the permission bits).
- * A role has id, name, position and managed. A member has user (id, username, global_name), nick and roles.
+ * A role has id, name, position, managed and color (0 for none). A member has user (id, username, global_name), nick and roles.
  *
  * @phpstan-type Overwrite array{id: string, type: int, allow: string, deny: string}
  * @phpstan-type Channel array{id: string, name: string, type: int, parent_id: string|null, position: int, permission_overwrites: array<int, Overwrite>}
- * @phpstan-type Role array{id: string, name: string, position: int, managed: bool}
+ * @phpstan-type Role array{id: string, name: string, position: int, managed: bool, color: int}
  * @phpstan-type Member array{user: array{id: string, username: string, global_name: string|null}, nick: string|null, roles: array<int, string>}
  */
 interface DiscordApi
@@ -34,12 +34,15 @@ interface DiscordApi
     public function roles(): array;
 
     /**
-     * @param array<string, mixed> $data name, mentionable, hoist, permissions
+     * @param array<string, mixed> $data name, mentionable, hoist, permissions, color
      * @return Role
      */
     public function createRole(array $data): array;
 
     public function deleteRole(string $id): void;
+
+    /** @param array<string, mixed> $data for example color */
+    public function modifyRole(string $id, array $data): void;
 
     /**
      * @param array<string, mixed> $data name, type, parent_id, permission_overwrites
@@ -63,4 +66,21 @@ interface DiscordApi
     public function searchMembers(string $query): array;
 
     public function addMemberRole(string $userId, string $roleId): void;
+
+    /**
+     * Every member of the server.
+     *
+     * @return array<int, Member>
+     */
+    public function members(): array;
+
+    /**
+     * Moves roles: position 1 is just above @everyone.
+     *
+     * @param array<int, array{id: string, position: int}> $positions
+     */
+    public function setRolePositions(array $positions): void;
+
+    /** The position of the highest role of the bot: it can only move roles below it. */
+    public function botPosition(): int;
 }
