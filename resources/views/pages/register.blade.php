@@ -40,6 +40,12 @@
 
         <div id="registration-message" class="hidden rounded-lg p-6 text-lg mb-8" role="status" aria-live="polite"></div>
 
+        @if($edit && \HagenbergJams\JamEngine\Rooms::enabled())
+            <p id="room-link" class="hidden rounded-lg border-2 border-primary-600 p-4 mb-8 text-lg">
+                <a class="text-primary-600 dark:text-primary-400 underline font-semibold" href="/rooms">Choose the room for your team</a>, so that everyone knows where to set up.
+            </p>
+        @endif
+
         @if(!$edit && !empty($form['texts']['intro']))
             <div id="registration-intro" class="{{ $open ? '' : 'hidden' }} prose dark:prose-invert max-w-none mb-8">{!! \Illuminate\Support\Str::markdown((string) $form['texts']['intro']) !!}</div>
         @endif
@@ -341,6 +347,11 @@ document.addEventListener('DOMContentLoaded', function () {
             form.querySelectorAll('input[name=wish]').forEach(function (radio) { radio.checked = radio.value === registration.wish; });
             registration.members.forEach(addMember);
             show(message, placements[registration.placement] + (registration.status === 'confirmed' ? ' Your registration is confirmed.' : ' Your registration is not confirmed yet.'), 'ok');
+            var roomLink = document.getElementById('room-link');
+            if (roomLink && registration.status === 'confirmed' && registration.placement === 'onsite' && registration.onsite_people > 0) {
+                roomLink.querySelector('a').href = '/rooms#' + token;
+                roomLink.classList.remove('hidden');
+            }
             if (!result.data.open) {
                 form.querySelectorAll('input, textarea, button[type=submit]').forEach(function (element) { element.disabled = true; });
             }

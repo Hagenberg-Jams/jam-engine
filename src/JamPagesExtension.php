@@ -93,6 +93,7 @@ class JamPagesExtension extends HydeExtension
 
     /**
      * The registration form, the page to change a registration, and the admin page behind Cloudflare Access.
+     * With the room choice, also its page for the teams and its admin page.
      */
     protected function registerRegistrationPages(): void
     {
@@ -106,6 +107,11 @@ class JamPagesExtension extends HydeExtension
             'register/edit' => ['view' => 'pages.register', 'mode' => 'edit'],
             'admin/registrations' => ['view' => 'pages.admin-registrations', 'mode' => 'admin'],
         ];
+
+        if (Rooms::enabled()) {
+            $pages['rooms'] = ['view' => 'pages.rooms', 'mode' => 'team'];
+            $pages['admin/rooms'] = ['view' => 'pages.admin-rooms', 'mode' => 'admin'];
+        }
 
         foreach ($pages as $identifier => $page) {
             $this->addPage(InMemoryPage::make($identifier, ['year' => $year, 'mode' => $page['mode']], '', $page['view']));

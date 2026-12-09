@@ -80,6 +80,7 @@
                 // Admin pages for organisers, behind Cloudflare Access. Kept quiet, they are of no use to anyone else.
                 $adminLinks = array_filter([
                     'registrations' => \HagenbergJams\JamEngine\Registration::enabled() ? 'Registrations' : null,
+                    'rooms' => \HagenbergJams\JamEngine\Rooms::enabled() ? 'Rooms' : null,
                     'submissions' => \HagenbergJams\JamEngine\Submission::enabled() ? 'Submissions' : null,
                 ]);
             @endphp
