@@ -7,10 +7,9 @@ namespace HagenbergJams\JamEngine\Commands;
 use function array_filter;
 use function exec;
 use function file_exists;
-use function file_put_contents;
-use function getimagesize;
 use function glob;
 
+use HagenbergJams\JamEngine\Helpers\SponsorFile;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -29,9 +28,10 @@ use Symfony\Component\Yaml\Yaml;
  * - Interactively asks for sponsor name and URL
  * - Searches for graphics in _input/sponsor
  * - Asks which graphic to use if multiple are found
- * - Resizes and converts pixel images to WebP with ImageMagick (max height 64)
+ * - Resizes and converts pixel images to WebP with ImageMagick (max height 192, three times the shown height)
  * - Copies SVG files to _media (preserved as vector)
- * - Updates homepage.yaml sponsors section
+ * - Stores the size at which the logo is shown (height 64)
+ * - Updates only the sponsors section of homepage.yaml
  * - Copies the logo to _media
  */
 class AddSponsorCommand extends Command
@@ -111,15 +111,8 @@ class AddSponsorCommand extends Command
             return 1;
         }
 
-        $width = 200;
-        $height = 64;
-        if (file_exists($outputPath)) {
-            $dims = $this->getImageDimensions($outputPath);
-            if ($dims !== null) {
-                $width = $dims[0];
-                $height = $dims[1];
-            }
-        }
+        // The size at which the home page shows the logo, so that wide and square logos get the right space.
+        [$width, $height] = SponsorFile::displaySize($outputPath) ?? [200, SponsorFile::LOGO_HEIGHT];
 
         $sponsorEntry = [
             'name' => $name,
@@ -199,7 +192,8 @@ class AddSponsorCommand extends Command
 
         $cmd = 'magick';
         $cmd .= ' "' . str_replace('"', '\\"', $inputPath) . '"';
-        $cmd .= ' -resize "x64>"';
+        // Three times the height at which the page shows logos, so that they stay sharp on high-resolution screens.
+        $cmd .= ' -resize "x' . (SponsorFile::LOGO_HEIGHT * 3) . '>"';
         $cmd .= ' -quality 90';
         $cmd .= ' "' . str_replace('"', '\\"', $outputPath) . '"';
 
@@ -213,29 +207,6 @@ class AddSponsorCommand extends Command
         $this->info('Image resized and converted to WebP.');
 
         return true;
-    }
-
-    /**
-     * @return array{0: int, 1: int}|null [width, height]
-     */
-    protected function getImageDimensions(string $path): ?array
-    {
-        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        if ($ext === 'svg') {
-            $output = [];
-            exec('magick identify -format "%w %h" "' . str_replace('"', '\\"', $path) . '"', $output);
-            if (!empty($output) && preg_match('/^(\d+)\s+(\d+)$/', trim($output[0]), $m)) {
-                return [(int) $m[1], (int) $m[2]];
-            }
-            return null;
-        }
-
-        $info = @getimagesize($path);
-        if ($info !== false) {
-            return [$info[0], $info[1]];
-        }
-
-        return null;
     }
 
     /**
@@ -305,8 +276,7 @@ class AddSponsorCommand extends Command
         array_splice($items, $position, 0, [$sponsor]);
         $data['sponsors']['items'] = $items;
 
-        $yamlContent = Yaml::dump($data, 10, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK);
-        file_put_contents($this->homepageYaml, $yamlContent);
+        SponsorFile::writeSponsors($this->homepageYaml, $data['sponsors']);
 
         return true;
     }

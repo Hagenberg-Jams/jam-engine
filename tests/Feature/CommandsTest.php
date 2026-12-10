@@ -2,28 +2,6 @@
 
 declare(strict_types=1);
 
-use Symfony\Component\Process\Process;
-
-function runWithInput(string $site, string $command, array $lines): Process
-{
-    $process = new Process(
-        ['php', '-d', 'display_errors=0', 'hyde', ...explode(' ', $command)],
-        $site,
-        ['JAM_ENGINE_ROOT' => dirname(__DIR__, 2), 'JAM_TEST_NOW' => '2026-11-10T12:00:00+01:00'],
-        implode("\n", $lines) . "\n",
-        120,
-    );
-    $process->run();
-
-    return $process;
-}
-
-function magickAvailable(): bool
-{
-    exec('magick -version', $output, $code);
-
-    return $code === 0;
-}
 
 it('creates a jam with a known topic', function (): void {
     $site = fixtureCopy('game');

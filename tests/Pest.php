@@ -46,6 +46,32 @@ function runHyde(string $site, string $command, array $env = [], string $now = '
     return $process;
 }
 
+function magickAvailable(): bool
+{
+    exec('magick -version', $output, $code);
+
+    return $code === 0;
+}
+
+/**
+ * Runs an interactive command and answers its questions, one line each.
+ *
+ * @param array<int, string> $lines
+ */
+function runWithInput(string $site, string $command, array $lines): Process
+{
+    $process = new Process(
+        ['php', '-d', 'display_errors=0', 'hyde', ...explode(' ', $command)],
+        $site,
+        ['JAM_ENGINE_ROOT' => dirname(__DIR__), 'JAM_TEST_NOW' => '2026-11-10T12:00:00+01:00'],
+        implode("\n", $lines) . "\n",
+        120,
+    );
+    $process->run();
+
+    return $process;
+}
+
 /** @param array<string, string> $env */
 function buildSite(string $fixture, array $env = [], string $now = '2026-11-10T12:00:00+01:00', ?callable $prepare = null): string
 {
