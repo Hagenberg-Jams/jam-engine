@@ -81,12 +81,20 @@ test.describe('topic release', () => {
         await expect(page.locator('[data-unit="seconds"]')).toHaveText(/0[1-3]/);
         await expect(page.locator('body')).not.toContainText('Surprise Topic');
         await expect(page.locator('#topic-description')).toBeHidden();
+        await expect(page.locator('[data-hero-countdown]')).toHaveText(/^00 h 00 min 0[1-3] s$/);
+        await expect(page.locator('#hero-topic')).toBeHidden();
 
         await page.clock.runFor(4000);
 
         await expect(page.locator('#topic-text')).toHaveText('Surprise Topic');
         await expect(page.locator('#topic-countdown')).toBeHidden();
         await expect(page.locator('#topic-description')).toBeVisible();
+        // The box in the hero shows the topic as well, without scrolling.
+        await expect(page.locator('#hero-topic-countdown')).toBeHidden();
+        await expect(page.locator('#hero-topic')).toBeVisible();
+        await expect(page.locator('#hero-topic-text')).toHaveText('Surprise Topic');
+        await expect(page.locator('#hero-topic-description')).toHaveText('First line\n<b>Second</b> line');
+        await expect(page.locator('#hero-topic-description b')).toHaveCount(0);
         await expect(page.locator('#topic-description')).toHaveText('First line\n<b>Second</b> line');
         await expect(page.locator('#topic-description b')).toHaveCount(0);
     });

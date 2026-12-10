@@ -133,3 +133,34 @@ it('generates the function configuration from the jam data', function (): void {
         ->and(file_exists("{$site}/functions/api/topic.js"))->toBeTrue()
         ->and(file_exists("{$site}/functions/api/_topic-logic.js"))->toBeTrue();
 });
+
+it('counts down to the topic in the hero box before the release, without the topic', function (): void {
+    $html = page(buildSite('animation', SECRETS, BEFORE), 'index.html');
+    $hero = substr($html, (int) strpos($html, 'id="upcoming-jam"'), (int) strpos($html, '<main') - (int) strpos($html, 'id="upcoming-jam"'));
+
+    expect($hero)->toContain('id="hero-topic-countdown"')->toContain('Topic reveal in')->toContain('Friday, 20 November, 18:00')
+        ->toMatch('/id="hero-topic" class="\s*hidden/')
+        ->and(deployedContains(buildSite('animation', SECRETS, BEFORE), SECRET_TOPIC))->toBeFalse();
+});
+
+it('shows the topic and the first paragraph of its description in the hero box after the release', function (): void {
+    $secrets = ['JAM_TOPIC' => SECRET_TOPIC, 'JAM_TOPIC_DESCRIPTION' => "HERO-PARAGRAPH-ONE\n\nBLOCK-PARAGRAPH-TWO"];
+    $html = page(buildSite('animation', $secrets, AFTER), 'index.html');
+    $start = (int) strpos($html, 'id="upcoming-jam"');
+    $hero = substr($html, $start, (int) strpos($html, '<main') - $start);
+
+    expect($hero)->toMatch('/id="hero-topic" class="\s*mt-3/')->toContain(SECRET_TOPIC)
+        ->toContain('HERO-PARAGRAPH-ONE')->not->toContain('BLOCK-PARAGRAPH-TWO')
+        ->toContain('href="#topic-release"')
+        ->toMatch('/id="hero-topic-countdown" class="\s*hidden/')
+        // The topic block further down keeps the whole description.
+        ->and($html)->toContain("HERO-PARAGRAPH-ONE\n\nBLOCK-PARAGRAPH-TWO");
+});
+
+it('keeps the topic in the hero box while the jam is running', function (): void {
+    $html = page(buildSite('animation', SECRETS, '2026-11-21T14:00:00+01:00'), 'index.html');
+    $start = (int) strpos($html, 'id="upcoming-jam"');
+
+    expect($start)->toBeGreaterThan(0)
+        ->and(substr($html, $start, (int) strpos($html, '<main') - $start))->toContain('Happening now')->toContain(SECRET_TOPIC);
+});

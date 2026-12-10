@@ -15,6 +15,8 @@
     $gallery = $homepage['gallery'] ?? [];
     $latestHasProjects = $latestJam !== '' && \HagenbergJams\JamEngine\JamData::getProjects((int) $latestJam) !== [];
     $upcomingJam = config('jam.features.upcoming_jam') ? \HagenbergJams\JamEngine\JamSchedule::upcoming() : null;
+    // While the hero shows the box of the current jam, a phone has no room for the description as well.
+    $jamBox = $upcomingJam !== null || (config('jam.features.upcoming_jam') && \HagenbergJams\JamEngine\JamSchedule::running() !== null);
     $about = $homepage['about'] ?? [];
     $video = $homepage['video'] ?? [];
     $sponsors = $homepage['sponsors'] ?? [];
@@ -53,7 +55,7 @@
                     @endif
                     <h1 class="text-4xl md:text-6xl lg:text-7xl font-bold mb-4">{{ $hero['title'] ?? config('hyde.name') }}</h1>
                     @if(isset($hero['description']) && $hero['description'])
-                    <p class="text-lg md:text-xl mb-8 max-w-3xl mx-auto mt-8">{{ $hero['description'] }}</p>
+                    <p class="@if($jamBox) hidden md:block @endif text-lg md:text-xl mb-8 max-w-3xl mx-auto mt-8">{{ $hero['description'] }}</p>
                     @endif
                 </hgroup>
                 @include('components.upcoming-jam')
@@ -68,7 +70,7 @@
                         {{ config('jam.labels.vote_cta') }} {{ $latestJam }}
                     </a>
                     @endif
-                    @if($registrationActive && $nextJam && !$upcomingJam)
+                    @if($registrationActive && $nextJam && !$jamBox)
                     <a href="{{ $registrationUrl }}" target="_blank" class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-semibold transition-colors pointer-events-auto">
                         Register for {{ $nextJam }}
                     </a>

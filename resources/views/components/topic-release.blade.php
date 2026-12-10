@@ -1,6 +1,7 @@
 {{--
     Countdown to the topic release. Before the release, neither the topic nor its video or description is part
     of this page: the script fetches them from /api/topic, which only answers after the release time.
+    The script also fills the box in the hero (components.upcoming-jam), if the page has it.
     The description is plain text, its line breaks are kept.
     Expected: $year, $jam, $release.
 --}}
@@ -74,6 +75,18 @@ document.addEventListener('DOMContentLoaded', function () {
             description.classList.remove('hidden');
         }
 
+        // The box in the hero, seen without scrolling: the topic and the first paragraph of the description.
+        var heroTopic = document.getElementById('hero-topic');
+        if (heroTopic) {
+            document.getElementById('hero-topic-text').textContent = data.topic;
+            var teaser = data.description ? data.description.trim().split(/\r?\n\s*\r?\n/)[0].trim() : '';
+            var heroDescription = document.getElementById('hero-topic-description');
+            heroDescription.textContent = teaser;
+            heroDescription.classList.toggle('hidden', teaser === '');
+            document.getElementById('hero-topic-countdown').classList.add('hidden');
+            heroTopic.classList.remove('hidden');
+        }
+
         if (data.video) {
             var embed = document.querySelector('#topic-video .youtube-embed');
             embed.setAttribute('data-youtube-id', data.video);
@@ -129,6 +142,10 @@ document.addEventListener('DOMContentLoaded', function () {
             countdown.querySelectorAll('[data-unit]').forEach(function (element) {
                 element.textContent = '00';
             });
+            var heroCountdown = document.querySelector('[data-hero-countdown]');
+            if (heroCountdown) {
+                heroCountdown.textContent = 'a moment';
+            }
             askServer();
             return;
         }
@@ -144,6 +161,12 @@ document.addEventListener('DOMContentLoaded', function () {
         Object.keys(values).forEach(function (unit) {
             countdown.querySelector('[data-unit="' + unit + '"]').textContent = pad(values[unit]);
         });
+
+        var heroCountdown = document.querySelector('[data-hero-countdown]');
+        if (heroCountdown) {
+            heroCountdown.textContent = (values.days > 0 ? values.days + ' d ' : '')
+                + pad(values.hours) + ' h ' + pad(values.minutes) + ' min ' + pad(values.seconds) + ' s';
+        }
     }
 
     function startCountdown() {
