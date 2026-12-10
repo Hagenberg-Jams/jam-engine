@@ -228,8 +228,13 @@
                     @php
                         $logo = (string) ($sponsor['logo'] ?? '');
                         $logoSrc = ($logo !== '' && str_starts_with($logo, '/')) ? $logo : '/media/' . ltrim($logo, '/');
-                        $logoWidth = (int) ($sponsor['width'] ?? 200);
-                        $logoHeight = (int) ($sponsor['height'] ?? 64);
+                        // Every logo gets about the same area instead of the same height, so that square logos
+                        // are not tiny next to wide ones. Width and height in the data only give the aspect ratio.
+                        $ratio = max(0.1, (float) ($sponsor['width'] ?? 200) / max(1, (float) ($sponsor['height'] ?? 64)));
+                        $logoHeight = min(100, max(40, sqrt(64 * 160 / $ratio)));
+                        $logoWidth = min(240, $logoHeight * $ratio);
+                        $logoHeight = (int) round($logoWidth / $ratio);
+                        $logoWidth = (int) round($logoWidth);
                     @endphp
                     <div class="swiper-slide">
                         <div class="flex justify-center items-center h-32">
@@ -237,11 +242,11 @@
                             <a href="{{ $sponsor['url'] }}" target="_blank"
                                class="opacity-100 hover:opacity-70 transition-opacity">
                                 <img src="{{ $logoSrc }}" alt="{{ $sponsor['name'] ?? 'Sponsor' }}"
-                                     width="{{ $logoWidth }}" height="{{ $logoHeight }}" class="h-16 object-contain">
+                                     width="{{ $logoWidth }}" height="{{ $logoHeight }}" class="max-w-full h-auto object-contain">
                             </a>
                             @else
                             <img src="{{ $logoSrc }}" alt="{{ $sponsor['name'] ?? 'Sponsor' }}"
-                                 width="{{ $logoWidth }}" height="{{ $logoHeight }}" class="h-16 object-contain">
+                                 width="{{ $logoWidth }}" height="{{ $logoHeight }}" class="max-w-full h-auto object-contain">
                             @endif
                         </div>
                     </div>

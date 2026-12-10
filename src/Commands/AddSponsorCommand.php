@@ -28,7 +28,7 @@ use Symfony\Component\Yaml\Yaml;
  * - Interactively asks for sponsor name and URL
  * - Searches for graphics in _input/sponsor
  * - Asks which graphic to use if multiple are found
- * - Resizes and converts pixel images to WebP with ImageMagick (max height 64)
+ * - Resizes and converts pixel images to WebP with ImageMagick (max height 192, three times the shown height)
  * - Copies SVG files to _media (preserved as vector)
  * - Stores the size at which the logo is shown (height 64)
  * - Updates only the sponsors section of homepage.yaml
@@ -192,7 +192,8 @@ class AddSponsorCommand extends Command
 
         $cmd = 'magick';
         $cmd .= ' "' . str_replace('"', '\\"', $inputPath) . '"';
-        $cmd .= ' -resize "x64>"';
+        // Three times the height at which the page shows logos, so that they stay sharp on high-resolution screens.
+        $cmd .= ' -resize "x' . (SponsorFile::LOGO_HEIGHT * 3) . '>"';
         $cmd .= ' -quality 90';
         $cmd .= ' "' . str_replace('"', '\\"', $outputPath) . '"';
 

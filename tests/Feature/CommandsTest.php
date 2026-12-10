@@ -3,13 +3,6 @@
 declare(strict_types=1);
 
 
-function magickAvailable(): bool
-{
-    exec('magick -version', $output, $code);
-
-    return $code === 0;
-}
-
 it('creates a jam with a known topic', function (): void {
     $site = fixtureCopy('game');
     $process = runWithInput($site, 'jam:create-jam', ['2027', '2027', '', 'Open Topic', '2027-12-11', '2027-12-12', '36']);

@@ -46,6 +46,13 @@ function runHyde(string $site, string $command, array $env = [], string $now = '
     return $process;
 }
 
+function magickAvailable(): bool
+{
+    exec('magick -version', $output, $code);
+
+    return $code === 0;
+}
+
 /**
  * Runs an interactive command and answers its questions, one line each.
  *

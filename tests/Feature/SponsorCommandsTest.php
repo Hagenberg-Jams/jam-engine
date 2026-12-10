@@ -100,3 +100,31 @@ it('adds the sponsors section to a home page without one', function (): void {
         ->and($yaml)->toStartWith(rtrim($before, "\n") . "\nsponsors:\n")
         ->and(Symfony\Component\Yaml\Yaml::parse($yaml)['sponsors']['items'][0])->toMatchArray(['logo' => 'sponsor_first-sponsor.svg', 'width' => 128, 'height' => 64]);
 });
+
+it('keeps a pixel logo at three times the shown height, so that it stays sharp', function (): void {
+    $site = sponsorSite();
+    exec('magick -size 1200x600 xc:red "' . $site . '/_input/sponsor/logo.png"');
+
+    $process = runWithInput($site, 'jam:add-sponsor', ['Pixel Sponsor', 'https://pixel.example.test', '1']);
+    $sponsor = Symfony\Component\Yaml\Yaml::parseFile("{$site}/_data/homepage.yaml")['sponsors']['items'][1];
+    $size = getimagesize("{$site}/_media/sponsor_pixel-sponsor.webp");
+
+    expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
+        ->and([$size[0], $size[1]])->toBe([384, 192])
+        ->and($sponsor)->toMatchArray(['logo' => 'sponsor_pixel-sponsor.webp', 'width' => 128, 'height' => 64]);
+})->skip(fn(): bool => !magickAvailable(), 'ImageMagick (magick) is not installed');
+
+it('gives square and wide logos about the same area on the home page', function (): void {
+    $site = buildSite('animation', prepare: function (string $site): void {
+        file_put_contents("{$site}/_data/homepage.yaml", "sponsors:\n  items:\n"
+            . "    - { name: 'Square', logo: square.svg, width: 64, height: 64 }\n"
+            . "    - { name: 'Wide', logo: wide.svg, width: 256, height: 64 }\n"
+            . "    - { name: 'Very Wide', logo: very-wide.svg, width: 640, height: 64 }\n", FILE_APPEND);
+    });
+    $html = page($site, 'index.html');
+
+    expect($html)->toMatch('/alt="Square"\s+width="100" height="100"/')
+        ->toMatch('/alt="Wide"\s+width="202" height="51"/')
+        // Very wide logos are limited in width rather than drawn wider than a slide.
+        ->toMatch('/alt="Very Wide"\s+width="240" height="24"/');
+});
