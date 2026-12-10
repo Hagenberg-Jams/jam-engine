@@ -7,8 +7,8 @@ namespace HagenbergJams\JamEngine\Commands;
 use function array_search;
 use function array_values;
 use function file_exists;
-use function file_put_contents;
 
+use HagenbergJams\JamEngine\Helpers\SponsorFile;
 use Illuminate\Console\Command;
 
 use function is_array;
@@ -23,7 +23,7 @@ use function unlink;
  * This command:
  * - Lists sponsors from homepage.yaml
  * - Asks which sponsor to remove
- * - Removes the entry from homepage.yaml
+ * - Removes the entry from homepage.yaml, leaving the rest of the file as it is
  * - Deletes the logo file from _media
  */
 class RemoveSponsorCommand extends Command
@@ -114,8 +114,7 @@ class RemoveSponsorCommand extends Command
 
         $data['sponsors']['items'] = $newItems;
 
-        $yamlContent = Yaml::dump($data, 10, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK);
-        file_put_contents($this->homepageYaml, $yamlContent);
+        SponsorFile::writeSponsors($this->homepageYaml, $data['sponsors']);
 
         if ($logo !== null) {
             $logoPath = "{$this->mediaDir}/{$logo}";
