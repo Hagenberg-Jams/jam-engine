@@ -86,3 +86,19 @@ it('builds nothing of it while it is off, or without the registration form', fun
         ->and(page($off, 'register/edit.html'))->not->toContain('id="room-link"')
         ->and(file_exists(buildSite('animation') . "/_site/rooms.html"))->toBeFalse();
 });
+
+it('gives the pages of the next jam their own social preview, once and with their own address', function (): void {
+    $site = buildSite('game', prepare: withRooms());
+    $rooms = page($site, 'rooms.html');
+    $register = page($site, 'register.html');
+    $home = page($site, 'index.html');
+
+    expect($rooms)->toContain('<meta property="og:title" content="Rooms - ')->toContain('<meta property="og:description" content="Choose the room your team works in at the ')
+        ->toContain('<meta property="og:url" content="https://example.test/rooms">')->toContain('<link rel="canonical" href="https://example.test/rooms">')
+        ->not->toContain('from the 2026')
+        ->and(substr_count($rooms, 'rel="canonical"'))->toBe(1)
+        ->and(substr_count($rooms, 'property="og:title"'))->toBe(1)
+        ->and(substr_count($rooms, 'name="twitter:title"'))->toBe(1)
+        ->and($register)->toContain('content="Register your team for the ')->toContain('<link rel="canonical" href="https://example.test/register">')
+        ->and(substr_count($home, 'rel="canonical"'))->toBe(1);
+});

@@ -36,6 +36,14 @@ class OpenGraphMeta
         $persons = $context['persons'] ?? null;
         $jam = is_array($context['jam'] ?? null) ? $context['jam'] : null;
         $projects = is_array($context['projects'] ?? null) ? $context['projects'] : null;
+        $route = is_string($context['route'] ?? null) ? $context['route'] : '';
+        $title = is_string($context['title'] ?? null) ? $context['title'] : '';
+        $summary = is_string($context['summary'] ?? null) ? $context['summary'] : '';
+
+        // The pages of registration, room choice and upload know the year of the next jam, but are no year pages.
+        if ($route === 'register' || $route === 'register/edit' || $route === 'rooms' || $route === 'submit' || str_starts_with($route, 'admin/')) {
+            return $this->getFormMeta($route, $title, $year);
+        }
 
         // Detect page type
         if ($projectName && $year) {
@@ -57,8 +65,56 @@ class OpenGraphMeta
             return $this->getPeopleMeta();
         }
 
+        if ($route !== '' && $route !== 'index') {
+            return $this->getPageMeta($route, $title, $summary);
+        }
+
         // Default to homepage if no specific context is detected
         return $this->getHomepageMeta();
+    }
+
+    /**
+     * The registration form, the room choice, the upload page and the admin pages.
+     *
+     * @return array<string, string>
+     */
+    protected function getFormMeta(string $route, string $title, ?int $year): array
+    {
+        $jam = trim("{$this->siteName} {$year}");
+        $title = $route === 'register/edit' ? 'Your Registration' : $title;
+        $description = match ($route) {
+            'register' => "Register your team for the {$jam}",
+            'register/edit' => "Your registration for the {$jam}",
+            'rooms' => "Choose the room your team works in at the {$jam}",
+            'submit' => 'Upload your ' . ($this->label('project_lower') ?: 'project') . " to the {$jam}",
+            default => "For the organisers of the {$jam}",
+        };
+
+        return [
+            'title' => $title !== '' ? "{$title} - {$jam}" : $jam,
+            'description' => $description,
+            'image' => $this->getFallbackImage(),
+            'url' => "{$this->baseUrl}/{$route}",
+            'type' => 'website',
+            'site_name' => $this->siteName,
+        ];
+    }
+
+    /**
+     * Any other page, such as the rules or the imprint: its own title and address, the description from its front matter or the homepage.
+     *
+     * @return array<string, string>
+     */
+    protected function getPageMeta(string $route, string $title, string $summary): array
+    {
+        $meta = $this->getDefaultMeta();
+
+        return [
+            ...$meta,
+            'title' => $title !== '' ? "{$title} - {$this->siteName}" : $this->siteName,
+            'description' => $summary !== '' ? $summary : $meta['description'],
+            'url' => "{$this->baseUrl}/{$route}",
+        ];
     }
 
     /**

@@ -54,6 +54,10 @@
         'persons' => $persons ?? null,
         'jam' => $jam ?? null,
         'projects' => $projects ?? null,
+        // The page itself, for the pages without data of their own.
+        'route' => isset($page) ? $page->getRouteKey() : '',
+        'title' => isset($page) && is_string($page->title) ? $page->title : '',
+        'summary' => isset($page) && is_string($page->matter('description')) ? $page->matter('description') : '',
     ];
     
     $ogMeta = (new \HagenbergJams\JamEngine\Helpers\OpenGraphMeta())->getMetaTags($ogContext);
