@@ -11,10 +11,13 @@ it('announces the next jam with its dates and registration', function (): void {
         ->toContain('15 November 2026, 23:59');
 });
 
-it('removes the announcement once the jam has started', function (): void {
-    $html = page(buildSite('animation', now: '2026-11-21T09:00:01+01:00'), 'index.html');
+it('keeps the box while the jam is running, without the registration, and removes it after the jam', function (): void {
+    $running = page(buildSite('animation', now: '2026-11-21T09:00:01+01:00'), 'index.html');
+    $after = page(buildSite('animation', now: '2026-11-22T21:00:01+01:00'), 'index.html');
 
-    expect($html)->not->toContain('id="upcoming-jam"');
+    expect($running)->toContain('id="upcoming-jam"')->toContain('Happening now')->toContain('21–22 November 2026')
+        ->not->toContain('Register for 2026')
+        ->and($after)->not->toContain('id="upcoming-jam"');
 });
 
 it('can be turned off', function (): void {

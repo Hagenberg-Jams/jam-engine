@@ -73,6 +73,28 @@ class JamSchedule
     }
 
     /**
+     * The jam that is running right now, from its start to its end.
+     *
+     * @return array{year: int, jam: array<string, mixed>, start: CarbonImmutable}|null
+     */
+    public static function running(): ?array
+    {
+        $now = CarbonImmutable::now();
+
+        foreach (JamData::getAvailableYears() as $year) {
+            $jam = JamData::getJam($year);
+            $start = self::parse($jam['startdate'] ?? null);
+            $end = self::parse($jam['enddate'] ?? null);
+
+            if ($jam !== null && $start !== null && $end !== null && $now->greaterThanOrEqualTo($start) && $now->lessThanOrEqualTo($end)) {
+                return ['year' => $year, 'jam' => $jam, 'start' => $start];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The jam whose topic release should be shown: released or not, until the jam has ended.
      *
      * @return array{year: int, jam: array<string, mixed>, release: CarbonImmutable}|null
