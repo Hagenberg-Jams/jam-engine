@@ -24,6 +24,7 @@
         <div class="flex flex-wrap gap-3 items-center mb-6">
             <button type="button" id="refresh" class="{{ $button }}">Refresh</button>
             <span class="text-sm text-gray-600 dark:text-gray-400 w-full">
+                <strong>Repair</strong> finishes a request that is marked incomplete: it creates the GitHub team, gives it the repository and adds the people again.
                 A team chose the wrong team in the list? <strong>Move</strong> gives the repository with its content and people to the right team: repository and GitHub team are renamed.
                 <strong>Release</strong> frees a team for a new request: its repository and GitHub team are renamed to "…-released-N" and stay on GitHub, delete them there if they are of no use.
             </span>
@@ -105,6 +106,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         unknown_users: 'GitHub does not know: ' + (result.data.users || []).join(', '),
                         invalid_users: 'Not GitHub usernames: ' + (result.data.users || []).join(', '),
                         github: 'GitHub did not answer as expected. Please try again.',
+                        repo_missing: 'The repository is not on GitHub anymore. Release the team, so it can request a new one.',
                         not_found: 'Not found. Please refresh.'
                     };
                     fail(problems[result.data.error] || 'That did not work (' + result.status + ').');
@@ -119,6 +121,15 @@ document.addEventListener('DOMContentLoaded', function () {
     function actions(team, free) {
         var box = element('div', 'flex flex-wrap gap-2 items-center');
         if (!team.request) { return box; }
+
+        if (team.request.status !== 'ready') {
+            box.appendChild(button('Repair', function () {
+                act({ action: 'repair', team: team.slug }, function (result) {
+                    return result.status === 'ready' ? 'Repaired: the team of ' + team.name + ' has its repository and its people.'
+                        : 'Still incomplete: ' + result.problem;
+                });
+            }, true));
+        }
 
         var target = element('select', '{{ $field }}');
         target.appendChild(element('option', '', 'Move to…'));
@@ -175,7 +186,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 link.target = '_blank';
                 link.rel = 'noopener';
                 repo.appendChild(link);
-                if (team.request.status !== 'ready') { repo.appendChild(element('div', 'text-amber-700 dark:text-amber-300', 'still being created, or failed')); }
+                if (team.request.status === 'incomplete') {
+                    repo.appendChild(element('div', 'text-red-700 dark:text-red-300 font-semibold', 'Incomplete: press Repair'));
+                    if (team.request.problem) { repo.appendChild(element('div', 'text-xs text-red-700 dark:text-red-300', team.request.problem)); }
+                } else if (team.request.status !== 'ready') {
+                    repo.appendChild(element('div', 'text-amber-700 dark:text-amber-300', 'Still being created. If this stays, press Repair.'));
+                }
             } else {
                 repo.textContent = '–';
             }
