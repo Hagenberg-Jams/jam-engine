@@ -98,6 +98,13 @@
             </li>
             @endif
 
+            {{-- Team repositories, while teams can request one --}}
+            @if(\HagenbergJams\JamEngine\Repos::isOpen())
+            <li class="md:mx-2">
+                <x-navigation.navigation-link :item="NavigationItem::create('repo', 'Repo', 24)"/>
+            </li>
+            @endif
+
             {{-- 7) Upload page, while uploads are open --}}
             @if(\HagenbergJams\JamEngine\Submission::isOpen())
             <li class="md:mx-2">

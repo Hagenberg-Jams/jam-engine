@@ -40,8 +40,8 @@ class OpenGraphMeta
         $title = is_string($context['title'] ?? null) ? $context['title'] : '';
         $summary = is_string($context['summary'] ?? null) ? $context['summary'] : '';
 
-        // The pages of registration, room choice and upload know the year of the next jam, but are no year pages.
-        if ($route === 'register' || $route === 'register/edit' || $route === 'rooms' || $route === 'submit' || str_starts_with($route, 'admin/')) {
+        // The pages of registration, room choice, repositories and upload know the year of the next jam, but are no year pages.
+        if ($route === 'register' || $route === 'register/edit' || $route === 'rooms' || $route === 'repo' || $route === 'submit' || str_starts_with($route, 'admin/')) {
             return $this->getFormMeta($route, $title, $year);
         }
 
@@ -86,6 +86,7 @@ class OpenGraphMeta
             'register' => "Register your team for the {$jam}",
             'register/edit' => "Your registration for the {$jam}",
             'rooms' => "Choose the room your team works in at the {$jam}",
+            'repo' => "Request a GitHub repository for your team at the {$jam}",
             'submit' => 'Upload your ' . ($this->label('project_lower') ?: 'project') . " to the {$jam}",
             default => "For the organisers of the {$jam}",
         };
