@@ -178,6 +178,7 @@ With `repos.enabled` and the registration form, a team requests a private GitHub
 
 - **A request:** anyone of a team picks the team from the list of the upload page, the engine and the GitHub usernames, and enters the shared code. The function checks the usernames with GitHub, creates the private repository from the template, a team of the same name in the organisation with admin rights on it, and adds the people as maintainers of that team. GitHub invites who is not in the organisation yet. Each team gets one repository.
 - **Wrong team:** the code only keeps out people who do not take part. Every request mails the contact of the chosen team. On the admin page, *Move* gives a repository to the right team (repository and GitHub team are renamed, content and people stay), *Release* renames it to `…-released-N` and frees the team for a new request, and *Add people* adds more usernames.
+- **Incomplete requests:** creating the team is tried again a few times. If GitHub still fails after the repository was created, the request is marked *incomplete* on the admin page with the answer of GitHub, and *Repair* creates the team, gives it the repository and adds the people again.
 - **Seats:** on GitHub Team, every person with access to a private repository takes a seat.
 
 ### GitHub setup

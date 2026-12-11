@@ -31,10 +31,10 @@ const env = () => ({ JAM_DB: createD1(), JAM_GITHUB_TOKEN: 'gh-token', JAM_REPO_
 /**
  * A small GitHub: known users, repositories and teams by name. Records every call, and the mails sent.
  */
-function fakeGitHub({ users = ['octocat', 'MonaLisa', 'hubot'], repos = [], teams = [], down = false } = {}) {
+function fakeGitHub({ users = ['octocat', 'MonaLisa', 'hubot'], repos = [], teams = [], down = false, teamFailures = 0 } = {}) {
     const calls = [];
     const mails = [];
-    const state = { repos: new Set(repos), teams: new Map(teams.map((name) => [name, new Set()])), access: new Map() };
+    const state = { repos: new Set(repos), teams: new Map(teams.map((name) => [name, new Set()])), access: new Map(), teamFailures };
     const reply = (status, body = {}) => (status === 204 ? new Response(null, { status }) : Response.json(body, { status }));
 
     const fetch = async (url, init = {}) => {
@@ -61,7 +61,17 @@ function fakeGitHub({ users = ['octocat', 'MonaLisa', 'hubot'], repos = [], team
             state.repos.add(body.name);
             return reply(201, { name: body.name, private: body.private, template: match[1] });
         }
+        if (method === 'GET' && (match = path.match(/^\/orgs\/test-jam-org\/teams\/([^/]+)$/))) {
+            return state.teams.has(match[1]) ? reply(200, { slug: match[1] }) : reply(404, { message: 'Not Found' });
+        }
+        if (method === 'GET' && (match = path.match(/^\/repos\/test-jam-org\/([^/]+)$/))) {
+            return state.repos.has(match[1]) ? reply(200, { name: match[1] }) : reply(404, { message: 'Not Found' });
+        }
         if (method === 'POST' && path === '/orgs/test-jam-org/teams') {
+            if (state.teamFailures > 0) {
+                state.teamFailures--;
+                return reply(502, { message: 'Server Error' });
+            }
             if (state.teams.has(body.name)) {
                 return reply(422, { message: 'Name must be unique for this org' });
             }
@@ -246,6 +256,51 @@ describe('requesting a repository', () => {
 
         expect((await call(handleStatus, new Request('https://jam.example/api/repos'), { ...env(), JAM_GITHUB_TOKEN: '' }, github.deps, config)).status).toBe(503);
         expect((await call(handleRequest, post(request()), env(), github.deps, { ...config, org: '' })).status).toBe(503);
+    });
+});
+
+describe('a request that GitHub breaks off', () => {
+    it('tries to create the team again', async () => {
+        const e = env();
+        const github = fakeGitHub({ teamFailures: 2 });
+
+        const result = await call(handleRequest, post(request()), e, github.deps, config);
+
+        expect(result.body.failed).toEqual([]);
+        expect([...github.state.teams.get('2026-big-quack')]).toEqual(['octocat:maintainer', 'MonaLisa:maintainer']);
+        expect((await call(handleAdminList, e, github.deps, config)).body.teams[0].request).toMatchObject({ status: 'ready', problem: null });
+    });
+
+    it('marks the request incomplete with the answer of GitHub, and organisers repair it', async () => {
+        const e = env();
+        const github = fakeGitHub({ teamFailures: 3 });
+
+        const result = await call(handleRequest, post(request()), e, github.deps, config);
+        const list = (await call(handleAdminList, e, github.deps, config)).body.teams;
+        const status = (await call(handleStatus, new Request('https://jam.example/api/repos'), e, github.deps, config)).body.teams;
+
+        expect(result.status).toBe(201);
+        expect(result.body.failed).toEqual(['octocat', 'MonaLisa']);
+        expect(github.state.teams.has('2026-big-quack')).toBe(false);
+        expect(list[0].request).toMatchObject({ status: 'incomplete', problem: 'Creating the team failed: 502 Server Error' });
+        expect(status[0].request).not.toHaveProperty('problem');
+
+        const repaired = await call(handleAdminAction, admin({ action: 'repair', team: 'big-quack' }), e, github.deps, config);
+
+        expect(repaired.body).toEqual({ status: 'ready', problem: null, invited: ['octocat', 'MonaLisa'], failed: [] });
+        expect(github.state.access.get('2026-big-quack')).toBe('2026-big-quack:admin');
+        expect([...github.state.teams.get('2026-big-quack')]).toEqual(['octocat:maintainer', 'MonaLisa:maintainer']);
+        expect((await call(handleAdminList, e, github.deps, config)).body.teams[0].request).toMatchObject({ status: 'ready', problem: null });
+    });
+
+    it('cannot repair a repository that was deleted on GitHub', async () => {
+        const e = env();
+        const github = fakeGitHub();
+        await call(handleRequest, post(request()), e, github.deps, config);
+        github.state.repos.delete('2026-big-quack');
+
+        expect(await call(handleAdminAction, admin({ action: 'repair', team: 'big-quack' }), e, github.deps, config))
+            .toEqual({ status: 409, body: { error: 'repo_missing' } });
     });
 });
 

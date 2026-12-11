@@ -85,6 +85,8 @@ const findRequest = (db, config, team) => db.prepare('SELECT * FROM repo_request
 
 const repoUrl = (config, repo) => `https://github.com/${config.org}/${repo}`;
 
+const teamDescription = (config, team) => `${config.siteName} ${config.year}: ${team.name}`;
+
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /** One call of the GitHub API. Returns the status and the parsed body, or status 0 when GitHub cannot be reached. */
@@ -143,7 +145,7 @@ export async function invite(deps, env, config, team, users) {
     for (const user of users) {
         const result = await github(deps, env, 'PUT', `/orgs/${config.org}/teams/${team}/memberships/${encodeURIComponent(user)}`, { role: 'maintainer' });
         if (result.status !== 200) {
-            console.error(`Adding ${user} to ${team} failed with ${result.status}: ${JSON.stringify(result.data).slice(0, 300)}`);
+            console.error(`Adding ${user} to ${team} failed: ${answer(result)}`);
             failed.push(user);
         }
     }
@@ -151,30 +153,70 @@ export async function invite(deps, env, config, team, users) {
     return failed;
 }
 
+/** A short text of a failed call to GitHub, for the logs and the admin page. */
+const answer = (result) => `${result.status || 'no answer'}${result.data?.message ? ` ${String(result.data.message).slice(0, 200)}` : ''}`;
+
 /**
  * Creates the team of a repository in the organisation, or takes the one of that name that is there, and gives it
- * admin rights on the repository. A repository made from a template can take a moment before GitHub knows it, so
- * that step is tried again a few times. Returns whether it worked.
+ * admin rights on the repository. Both steps are tried again a few times: GitHub can fail for a moment, and a
+ * repository made from a template can take a moment before GitHub knows it.
+ * Returns null, or what went wrong.
  */
 export async function connectTeam(deps, env, config, repo, description) {
-    const created = await github(deps, env, 'POST', `/orgs/${config.org}/teams`, { name: repo, description: description.slice(0, 200), privacy: 'closed' });
-    if (created.status !== 201 && created.status !== 422) {
-        console.error(`Creating the team ${repo} failed with ${created.status}: ${JSON.stringify(created.data).slice(0, 300)}`);
-        return false;
+    const wait = deps.sleep ?? sleep;
+    let created = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        created = await github(deps, env, 'POST', `/orgs/${config.org}/teams`, { name: repo, description: description.slice(0, 200), privacy: 'closed' });
+        if (created.status === 201) {
+            break;
+        }
+        // The team is there already, for example from an earlier attempt.
+        const existing = await github(deps, env, 'GET', `/orgs/${config.org}/teams/${repo}`);
+        if (existing.status === 200) {
+            created = existing;
+            break;
+        }
+        await wait(1000 * (attempt + 1));
+    }
+    if (created.status !== 201 && created.status !== 200) {
+        const problem = `Creating the team failed: ${answer(created)}`;
+        console.error(`${repo}: ${problem}`);
+        return problem;
     }
 
-    const wait = deps.sleep ?? sleep;
     let result = null;
     for (let attempt = 0; attempt < 5; attempt++) {
         result = await github(deps, env, 'PUT', `/orgs/${config.org}/teams/${repo}/repos/${config.org}/${repo}`, { permission: 'admin' });
         if (result.status === 204) {
-            return true;
+            return null;
         }
         await wait(1000 * (attempt + 1));
     }
-    console.error(`Giving the team ${repo} its repository failed with ${result.status}: ${JSON.stringify(result.data).slice(0, 300)}`);
+    const problem = `Giving the team its repository failed: ${answer(result)}`;
+    console.error(`${repo}: ${problem}`);
 
-    return false;
+    return problem;
+}
+
+/**
+ * The team and the people of a repository that exists: connects the team and adds the people.
+ * Returns the names that could not be added, and what went wrong, or null.
+ */
+async function completeRequest(deps, env, config, repo, description, users) {
+    const teamProblem = await connectTeam(deps, env, config, repo, description);
+    if (teamProblem !== null) {
+        return { failed: [...users], problem: teamProblem };
+    }
+
+    const failed = await invite(deps, env, config, repo, users);
+
+    return { failed, problem: failed.length > 0 ? `Adding people failed: ${failed.join(', ')}` : null };
+}
+
+/** Stores the outcome of a request: ready, or incomplete with what went wrong. */
+async function storeOutcome(db, config, team, problem, now) {
+    await db.prepare('UPDATE repo_requests SET status = ?, problem = ?, updated_at = ? WHERE year = ? AND team = ?')
+        .bind(problem === null ? 'ready' : 'incomplete', problem, now, config.year, team).run();
 }
 
 /** The contact of a team: its confirmed registration, by name or by the slug of its name. */
@@ -212,7 +254,7 @@ function view(config, list, rows, { organisers = false } = {}) {
             url: repoUrl(config, row.repo),
             engine: row.engine,
             status: row.status,
-            ...(organisers ? { users: row.users, created_at: row.created_at, updated_at: row.updated_at } : {}),
+            ...(organisers ? { users: row.users, problem: row.problem ?? null, created_at: row.created_at, updated_at: row.updated_at } : {}),
         } : null;
 
         return { name: team.name, slug: team.slug, request };
@@ -309,7 +351,7 @@ export async function handleRequest(request, env, deps, config) {
     const created = await github(deps, env, 'POST', `/repos/${config.org}/${engine.template}/generate`, {
         owner: config.org,
         name: repo,
-        description: `${config.siteName} ${config.year}: ${team.name}`.slice(0, 350),
+        description: teamDescription(config, team).slice(0, 350),
         private: true,
     });
     if (created.status !== 201) {
@@ -321,10 +363,8 @@ export async function handleRequest(request, env, deps, config) {
         return json(created.status === 422 ? 409 : 502, { error: created.status === 422 ? 'repo_taken' : 'github' });
     }
 
-    const description = `${config.siteName} ${config.year}: ${team.name}`;
-    const connected = await connectTeam(deps, env, config, repo, description);
-    const failed = connected ? await invite(deps, env, config, repo, accounts.found) : [...accounts.found];
-    await db.prepare("UPDATE repo_requests SET status = 'ready', updated_at = ? WHERE year = ? AND team = ?").bind(deps.now, config.year, team.slug).run();
+    const { failed, problem } = await completeRequest(deps, env, config, repo, teamDescription(config, team), accounts.found);
+    await storeOutcome(db, config, team.slug, problem, deps.now);
 
     const contact = await contactOf(db, config, team);
     if (contact) {
@@ -358,7 +398,7 @@ export async function handleAdminAction(request, env, deps, config) {
     }
 
     const input = await request.json().catch(() => ({}));
-    const actions = { move, release, invite: inviteMore };
+    const actions = { move, release, invite: inviteMore, repair };
 
     if (!Object.hasOwn(actions, input.action)) {
         return json(400, { error: 'invalid_action' });
@@ -444,6 +484,34 @@ async function release(input, env, deps, config) {
     await db.prepare('DELETE FROM repo_requests WHERE year = ? AND team = ?').bind(config.year, row.team).run();
 
     return json(200, { released: row.team, repo: renamed });
+}
+
+/**
+ * Finishes a request that created the repository but not its team or not all of its people, for example because
+ * GitHub failed for a moment: connects the team and adds the people of the request again. People already in the
+ * team stay, so it can run more than once.
+ */
+async function repair(input, env, deps, config) {
+    const db = env.JAM_DB;
+    const row = await findRequest(db, config, String(input.team ?? ''));
+    const team = row ? (await teams(env, config)).find((item) => item.slug === row.team) : null;
+    if (!row || !team) {
+        return json(404, { error: 'not_found' });
+    }
+
+    const repo = await github(deps, env, 'GET', `/repos/${config.org}/${row.repo}`);
+    if (repo.status === 404) {
+        return json(409, { error: 'repo_missing' });
+    }
+    if (repo.status !== 200) {
+        return json(502, { error: 'github' });
+    }
+
+    const users = JSON.parse(row.users || '[]');
+    const { failed, problem } = await completeRequest(deps, env, config, row.repo, teamDescription(config, team), users);
+    await storeOutcome(db, config, row.team, problem, deps.now);
+
+    return json(200, { status: problem === null ? 'ready' : 'incomplete', problem, invited: users.filter((user) => !failed.includes(user)), failed });
 }
 
 /** Adds more people to the team of a repository. */
