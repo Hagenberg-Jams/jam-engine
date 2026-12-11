@@ -81,6 +81,7 @@
                 $adminLinks = array_filter([
                     'registrations' => \HagenbergJams\JamEngine\Registration::enabled() ? 'Registrations' : null,
                     'rooms' => \HagenbergJams\JamEngine\Rooms::enabled() ? 'Rooms' : null,
+                    'repos' => \HagenbergJams\JamEngine\Repos::enabled() ? 'Repos' : null,
                     'submissions' => \HagenbergJams\JamEngine\Submission::enabled() ? 'Submissions' : null,
                 ]);
             @endphp

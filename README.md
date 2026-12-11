@@ -158,6 +158,34 @@ With `rooms.enabled` and the registration form, confirmed teams on site choose t
 - **Organisers:** On the admin page, organisers move any team into any room, also into a full one, and see overbooked rooms. The page prints as a list of the rooms and their teams.
 - No setup is needed beyond the registration form: the workflow applies the migration of the rooms.
 
+## Team repositories
+
+With `repos.enabled` and the registration form, a team requests a private GitHub repository at `/repo`, made from the template of its engine in the organisation of the site. Organisers see and correct the requests at `/admin/repos`.
+
+```php
+'repos' => [
+    'enabled' => true,
+    'org' => 'My-Jam-2026',            // GitHub organisation with the templates
+    'name' => '{team}',                // name of each repository and team, {year} and {team} (slug); default '{year}-{team}'
+    'closes' => '',                    // empty: the end of the jam
+    'max_users' => 10,
+    'engines' => [                     // key => label and template repository in the organisation
+        'unity' => ['label' => 'Unity', 'template' => 'template-unity'],
+    ],
+    'texts' => ['intro' => ''],        // Markdown above the form
+],
+```
+
+- **A request:** anyone of a team picks the team from the list of the upload page, the engine and the GitHub usernames, and enters the shared code. The function checks the usernames with GitHub, creates the private repository from the template, a team of the same name in the organisation with admin rights on it, and adds the people as maintainers of that team. GitHub invites who is not in the organisation yet. Each team gets one repository.
+- **Wrong team:** the code only keeps out people who do not take part. Every request mails the contact of the chosen team. On the admin page, *Move* gives a repository to the right team (repository and GitHub team are renamed, content and people stay), *Release* renames it to `…-released-N` and frees the team for a new request, and *Add people* adds more usernames.
+- **Seats:** on GitHub Team, every person with access to a private repository takes a seat.
+
+### GitHub setup
+
+1. An organisation with three template repositories (*Settings → Template repository*). Base permission *No access*, members may not create repositories.
+2. A fine-grained personal access token of an owner: resource owner the organisation, *All repositories*, repository permissions *Administration: Read and write* and *Contents: Read-only*, organisation permission *Members: Read and write*. As the GitHub secret `JAM_GITHUB_TOKEN` of the site.
+3. The shared code as the GitHub secret `JAM_REPO_CODE`. The workflow hands both to the Pages project and applies the migration.
+
 ## Upload page
 
 With `submission.enabled`, a site gets a page at `/submit`, where teams upload their project at the end of the jam. Teams choose their team, enter the upload code from the announcement and upload:

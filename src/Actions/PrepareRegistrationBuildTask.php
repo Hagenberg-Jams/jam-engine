@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HagenbergJams\JamEngine\Actions;
 
 use HagenbergJams\JamEngine\Registration;
+use HagenbergJams\JamEngine\Repos;
 use HagenbergJams\JamEngine\Rooms;
 use Hyde\Framework\Features\BuildTasks\PostBuildTask;
 
@@ -36,6 +37,13 @@ class PrepareRegistrationBuildTask extends PostBuildTask
         'admin/rooms.js',
     ];
 
+    /** Function files of the team repositories, which use the database and the mails of the registration. */
+    protected const REPO_FILES = [
+        '_repos-logic.js',
+        'repos/index.js',
+        'admin/repos.js',
+    ];
+
     public function handle(): void
     {
         $target = base_path('functions/api');
@@ -43,7 +51,7 @@ class PrepareRegistrationBuildTask extends PostBuildTask
         if (!Registration::enabled()) {
             // Remove the files of an earlier build, so a disabled form cannot be reached.
             // The upload page, which runs after this task, brings back the admin files it shares.
-            foreach ([...array_diff(self::FILES, ['_shared.js']), ...self::ROOM_FILES, '_registration-config.json', '_rooms-config.json', '_access-config.json'] as $file) {
+            foreach ([...array_diff(self::FILES, ['_shared.js']), ...self::ROOM_FILES, ...self::REPO_FILES, '_registration-config.json', '_rooms-config.json', '_repos-config.json', '_access-config.json'] as $file) {
                 if (is_file("{$target}/{$file}")) {
                     unlink("{$target}/{$file}");
                 }
@@ -57,8 +65,9 @@ class PrepareRegistrationBuildTask extends PostBuildTask
         $source = dirname(__DIR__, 2) . '/resources/functions/api';
 
         $rooms = Rooms::enabled();
-        foreach ([...self::FILES, ...self::ROOM_FILES] as $file) {
-            if (!$rooms && in_array($file, self::ROOM_FILES, true)) {
+        $repos = Repos::enabled();
+        foreach ([...self::FILES, ...self::ROOM_FILES, ...self::REPO_FILES] as $file) {
+            if ((!$rooms && in_array($file, self::ROOM_FILES, true)) || (!$repos && in_array($file, self::REPO_FILES, true))) {
                 if (is_file("{$target}/{$file}")) {
                     unlink("{$target}/{$file}");
                 }
@@ -90,7 +99,16 @@ class PrepareRegistrationBuildTask extends PostBuildTask
             unlink("{$target}/_rooms-config.json");
         }
 
-        $this->removeFromSitemap(['admin/registrations', 'register/edit', 'rooms', 'admin/rooms']);
+        if ($repos) {
+            file_put_contents(
+                "{$target}/_repos-config.json",
+                json_encode(Repos::functionConfig(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
+            );
+        } elseif (is_file("{$target}/_repos-config.json")) {
+            unlink("{$target}/_repos-config.json");
+        }
+
+        $this->removeFromSitemap(['admin/registrations', 'register/edit', 'rooms', 'admin/rooms', 'repo', 'admin/repos']);
     }
 
     /** @param array<string> $paths */

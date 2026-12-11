@@ -148,6 +148,30 @@ return [
         ],
     ],
 
+    // Team repositories at /repo: a team requests a private GitHub repository from the template of its engine, see the
+    // README of the engine. It needs the registration form. Organisers move or release repositories at /admin/repos.
+    // The shared code is the GitHub secret JAM_REPO_CODE, the token for GitHub the secret JAM_GITHUB_TOKEN.
+    'repos' => [
+        'enabled' => false,
+        // The GitHub organisation that holds the templates and gets the repositories.
+        'org' => '',
+        // Name of each repository and of its team in the organisation. {year} and {team}, the slug of the team name.
+        'name' => '{year}-{team}',
+        // From this time on, no team can request a repository. Empty: the end of the jam.
+        'closes' => '',
+        // Most GitHub usernames in one request.
+        'max_users' => 10,
+        // The engines to choose from, each with the template repository in the organisation.
+        'engines' => [
+            'unity' => ['label' => 'Unity', 'template' => 'template-unity'],
+            'unreal' => ['label' => 'Unreal Engine', 'template' => 'template-unreal'],
+            'godot' => ['label' => 'Godot', 'template' => 'template-godot'],
+        ],
+        'texts' => [
+            'intro' => '',
+        ],
+    ],
+
     // The Discord server of the jam, for jam:discord-setup, jam:discord-roles and jam:discord-archive, see the README of the engine.
     // The bot token and the server id go into .env: DISCORD_BOT_TOKEN and DISCORD_GUILD_ID.
     'discord' => [
