@@ -183,6 +183,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     not_found: 'Your team is not in the list anymore. Please reload the page.',
                     engine: 'Please choose your engine.',
                     no_users: 'Please enter the GitHub usernames of your team.',
+                    team_name: 'Please enter the GitHub usernames of the people in your team, not the name of the team.',
                     too_many_users: 'Please enter at most ' + data.max + ' usernames.',
                     invalid_users: 'These are not GitHub usernames: ' + (data.users || []).join(', '),
                     unknown_users: 'GitHub does not know these usernames: ' + (data.users || []).join(', ') + '. Please check the spelling.',

@@ -314,6 +314,9 @@ export async function handleRequest(request, env, deps, config) {
         return json(422, { error: 'engine' });
     }
     const { users, invalid, tooMany } = parseUsers(input.users, config.maxUsers);
+    if (slug(String(input.users ?? '')) === team.slug || slug(users.join(' ')) === team.slug) {
+        return json(422, { error: 'team_name' });
+    }
     if (invalid.length > 0) {
         return json(422, { error: 'invalid_users', users: invalid });
     }
@@ -398,7 +401,7 @@ export async function handleAdminAction(request, env, deps, config) {
     }
 
     const input = await request.json().catch(() => ({}));
-    const actions = { move, release, invite: inviteMore, repair };
+    const actions = { move, release, invite: inviteMore, remove, repair };
 
     if (!Object.hasOwn(actions, input.action)) {
         return json(400, { error: 'invalid_action' });
@@ -541,4 +544,56 @@ async function inviteMore(input, env, deps, config) {
         .bind(JSON.stringify(all), deps.now, config.year, row.team).run();
 
     return json(200, { invited: accounts.found.filter((user) => !failed.includes(user)), failed });
+}
+
+/**
+ * Takes people out of the team of a repository, for a wrong username: GitHub ends the membership or the invitation.
+ * Who is in no other request of the jam leaves the organisation too, so the seat is free again. Owners stay.
+ * The names are not looked up, so an account that is gone can be removed from the list as well.
+ */
+async function remove(input, env, deps, config) {
+    const db = env.JAM_DB;
+    const row = await findRequest(db, config, String(input.team ?? ''));
+    if (!row) {
+        return json(404, { error: 'not_found' });
+    }
+    const { users, invalid } = parseUsers(input.users, 50);
+    if (invalid.length > 0 || users.length === 0) {
+        return json(422, { error: 'invalid_users', users: invalid });
+    }
+
+    const others = (await requests(db, config)).filter((item) => item.team !== row.team)
+        .flatMap((item) => item.users.map((user) => user.toLowerCase()));
+    const removed = [];
+    const failed = [];
+
+    for (const user of users) {
+        const name = encodeURIComponent(user);
+        const team = await github(deps, env, 'DELETE', `/orgs/${config.org}/teams/${row.repo}/memberships/${name}`);
+        let ok = team.status === 204 || team.status === 404;
+
+        if (ok && !others.includes(user.toLowerCase())) {
+            const member = await github(deps, env, 'GET', `/orgs/${config.org}/memberships/${name}`);
+            if (member.status === 200 && member.data.role !== 'admin') {
+                const left = await github(deps, env, 'DELETE', `/orgs/${config.org}/memberships/${name}`);
+                ok = left.status === 204 || left.status === 404;
+            } else {
+                ok = member.status === 200 || member.status === 404;
+            }
+        }
+
+        if (ok) {
+            removed.push(user);
+        } else {
+            console.error(`Removing ${user} from ${row.repo} failed`);
+            failed.push(user);
+        }
+    }
+
+    const gone = removed.map((user) => user.toLowerCase());
+    const rest = JSON.parse(row.users || '[]').filter((user) => !gone.includes(user.toLowerCase()));
+    await db.prepare('UPDATE repo_requests SET users = ?, updated_at = ? WHERE year = ? AND team = ?')
+        .bind(JSON.stringify(rest), deps.now, config.year, row.team).run();
+
+    return json(200, { removed, failed });
 }
