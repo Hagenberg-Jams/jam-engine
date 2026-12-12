@@ -26,6 +26,7 @@
             <span class="text-sm text-gray-600 dark:text-gray-400 w-full">
                 <strong>Repair</strong> finishes a request that is marked incomplete: it creates the GitHub team, gives it the repository and adds the people again.
                 A team chose the wrong team in the list? <strong>Move</strong> gives the repository with its content and people to the right team: repository and GitHub team are renamed.
+                Wrong username? <strong>Remove people</strong> takes it out of the team and ends its invitation, then <strong>Add people</strong> with the right one.
                 <strong>Release</strong> frees a team for a new request: its repository and GitHub team are renamed to "…-released-N" and stay on GitHub, delete them there if they are of no use.
             </span>
         </div>
@@ -160,6 +161,14 @@ document.addEventListener('DOMContentLoaded', function () {
             act({ action: 'invite', team: team.slug, users: users.value }, function (result) {
                 return 'Added: ' + (result.invited.join(', ') || 'nobody') + (result.failed.length ? '. Failed: ' + result.failed.join(', ') : '');
             });
+        }));
+        box.appendChild(button('Remove people', function () {
+            if (!users.value.trim()) { return; }
+            if (confirm('Remove ' + users.value.trim() + ' from the team of ' + team.name + '? Their invitation ends, and who is in no other team leaves the organisation.')) {
+                act({ action: 'remove', team: team.slug, users: users.value }, function (result) {
+                    return 'Removed: ' + (result.removed.join(', ') || 'nobody') + (result.failed.length ? '. Failed: ' + result.failed.join(', ') : '');
+                });
+            }
         }));
 
         return box;

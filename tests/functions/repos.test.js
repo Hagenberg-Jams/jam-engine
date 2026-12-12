@@ -31,7 +31,7 @@ const env = () => ({ JAM_DB: createD1(), JAM_GITHUB_TOKEN: 'gh-token', JAM_REPO_
 /**
  * A small GitHub: known users, repositories and teams by name. Records every call, and the mails sent.
  */
-function fakeGitHub({ users = ['octocat', 'MonaLisa', 'hubot'], repos = [], teams = [], down = false, teamFailures = 0 } = {}) {
+function fakeGitHub({ users = ['octocat', 'MonaLisa', 'hubot'], repos = [], teams = [], down = false, teamFailures = 0, owners = [] } = {}) {
     const calls = [];
     const mails = [];
     const state = { repos: new Set(repos), teams: new Map(teams.map((name) => [name, new Set()])), access: new Map(), teamFailures };
@@ -91,6 +91,28 @@ function fakeGitHub({ users = ['octocat', 'MonaLisa', 'hubot'], repos = [], team
             }
             state.teams.get(match[1]).add(`${decodeURIComponent(match[2])}:${body.role}`);
             return reply(200, { state: 'pending', role: body.role });
+        }
+        if (method === 'DELETE' && (match = path.match(/^\/orgs\/test-jam-org\/teams\/([^/]+)\/memberships\/([^/]+)$/))) {
+            const members = state.teams.get(match[1]);
+            const entry = [...(members ?? [])].find((item) => item.split(':')[0].toLowerCase() === decodeURIComponent(match[2]).toLowerCase());
+            if (!entry) {
+                return reply(404);
+            }
+            members.delete(entry);
+            return reply(204);
+        }
+        if ((match = path.match(/^\/orgs\/test-jam-org\/memberships\/([^/]+)$/))) {
+            const user = decodeURIComponent(match[1]).toLowerCase();
+            if (owners.some((item) => item.toLowerCase() === user)) {
+                return method === 'GET' ? reply(200, { state: 'active', role: 'admin' }) : reply(500);
+            }
+            const inTeam = [...state.teams.values()].some((members) => [...members].some((item) => item.split(':')[0].toLowerCase() === user));
+            const left = state.left ??= new Set();
+            if (method === 'DELETE') {
+                left.add(user);
+                return reply(204);
+            }
+            return inTeam || !left.has(user) ? reply(200, { state: 'pending', role: 'member' }) : reply(404);
         }
         if (method === 'PATCH' && (match = path.match(/^\/repos\/test-jam-org\/([^/]+)$/))) {
             if (!state.repos.has(match[1])) {
@@ -155,6 +177,15 @@ describe('the usernames of a request', () => {
 });
 
 describe('requesting a repository', () => {
+    it('refuses the name of the team as usernames', async () => {
+        const e = env();
+        const github = fakeGitHub({ users: ['Big', 'Quack'] });
+
+        expect(await call(handleRequest, post(request({ users: 'Big Quack' })), e, github.deps, config))
+            .toEqual({ status: 422, body: { error: 'team_name' } });
+        expect(github.calls).toEqual([]);
+    });
+
     it('creates the repository and its team, adds the people and mails the contact of the team', async () => {
         const e = env();
         await confirm(e, 'Big Quack', 'quack@example.org');
@@ -365,6 +396,34 @@ describe('repositories for organisers', () => {
         expect(added.body).toEqual({ invited: ['hubot', 'octocat'], failed: [] });
         const list = (await call(handleAdminList, e, github.deps, config)).body.teams;
         expect(list.find((team) => team.slug === 'big-quack').request.users).toEqual(['octocat', 'MonaLisa', 'hubot']);
+    });
+
+    it('removes people from the team and the organisation, and from the request', async () => {
+        const { e, github } = await withRepo();
+
+        const removed = await call(handleAdminAction, admin({ action: 'remove', team: 'big-quack', users: '@MonaLisa' }), e, github.deps, config);
+
+        expect(removed.body).toEqual({ removed: ['MonaLisa'], failed: [] });
+        expect([...github.state.teams.get('2026-big-quack')]).toEqual(['octocat:maintainer']);
+        expect(github.calls).toContain('DELETE /orgs/test-jam-org/memberships/MonaLisa');
+        const list = (await call(handleAdminList, e, github.deps, config)).body.teams;
+        expect(list.find((team) => team.slug === 'big-quack').request.users).toEqual(['octocat']);
+    });
+
+    it('keeps people in the organisation who are in another request, and owners', async () => {
+        const { e, github } = await withRepo();
+        await call(handleRequest, post(request({ team: 'bug-busters', users: ['octocat'] })), e, github.deps, config);
+        const owner = fakeGitHub({ owners: ['MonaLisa'] });
+        owner.state.teams = github.state.teams;
+
+        await call(handleAdminAction, admin({ action: 'remove', team: 'big-quack', users: 'octocat' }), e, github.deps, config);
+        const kept = await call(handleAdminAction, admin({ action: 'remove', team: 'big-quack', users: 'MonaLisa' }), e, owner.deps, config);
+
+        expect(kept.body).toEqual({ removed: ['MonaLisa'], failed: [] });
+        expect(github.calls).not.toContain('DELETE /orgs/test-jam-org/memberships/octocat');
+        expect(owner.calls).not.toContain('DELETE /orgs/test-jam-org/memberships/MonaLisa');
+        expect([...github.state.teams.get('2026-bug-busters')]).toEqual(['octocat:maintainer']);
+        expect([...github.state.teams.get('2026-big-quack')]).toEqual([]);
     });
 
     it('refuses unknown actions', async () => {
