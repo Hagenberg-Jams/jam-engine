@@ -161,11 +161,23 @@ test.describe('game site', () => {
         await expect(page.locator('.project-card')).toHaveCount(1);
         await expect(page.locator('.project-card')).toBeVisible();
 
-        await page.locator('.filter-btn', { hasText: 'Singleplayer' }).click();
-        await expect(page.locator('.project-card')).toBeHidden();
+        const all = page.locator('.filter-btn', { hasText: 'All Games' });
+        const singleplayer = page.locator('.filter-btn', { hasText: 'Singleplayer' });
+        await expect(all).toHaveAttribute('aria-pressed', 'true');
 
-        await page.locator('.filter-btn', { hasText: 'All Games' }).click();
+        await singleplayer.click();
+        await expect(page.locator('.project-card')).toBeHidden();
+        await expect(singleplayer).toHaveAttribute('aria-pressed', 'true');
+        await expect(all).toHaveAttribute('aria-pressed', 'false');
+
+        // A filter of another group narrows further, one of the same group takes over.
+        await page.locator('.filter-btn', { hasText: 'Multiplayer' }).click();
+        await expect(singleplayer).toHaveAttribute('aria-pressed', 'false');
         await expect(page.locator('.project-card')).toBeVisible();
+
+        await all.click();
+        await expect(page.locator('.project-card')).toBeVisible();
+        await expect(all).toHaveAttribute('aria-pressed', 'true');
 
         await page.locator('#project-search-input').fill('nothing like this');
         await expect(page.locator('.project-card')).toBeHidden();

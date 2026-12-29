@@ -41,7 +41,11 @@ it('renders the filters, cards and awards on the year page', function (): void {
         ->toContain('by Rockets')
         ->toContain('Winner: Jury Award')
         // A search or filter without a match says so.
-        ->toContain('id="projects-empty"');
+        ->toContain('id="projects-empty"')
+        // Filters stand in named groups and say whether they are pressed.
+        ->toContain('aria-label="Players"')
+        ->toContain('data-filter="*" aria-pressed="true"')
+        ->toContain('data-filter=".singleplayer" aria-pressed="false"');
 });
 
 it('does not announce a jam when none is upcoming', function (): void {

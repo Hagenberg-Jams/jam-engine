@@ -222,7 +222,8 @@ return [
         'sections' => ['header-image', 'description', 'team', 'gallery'],
         // Badges on project cards. Available: players, controls, platforms
         'card_meta' => [],
-        // Each filter has a `label` and a CSS `selector` matched against the project cards.
+        // Each filter has a `label` and a CSS `selector` matched against the project cards. Filters with the same
+        // `group` stand together under that name, and one filter of each group can be active at a time.
         'filters' => [],
     ],
 

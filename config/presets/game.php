@@ -22,12 +22,12 @@ return [
         'sections' => ['info', 'header-image', 'description', 'controls', 'team', 'gallery', 'downloads'],
         'card_meta' => ['players', 'controls', 'platforms'],
         'filters' => [
-            ['label' => 'Singleplayer', 'selector' => '.singleplayer'],
-            ['label' => 'Multiplayer', 'selector' => '.multiplayer'],
-            ['label' => 'Keyboard', 'selector' => '.keyboard'],
-            ['label' => 'Mouse', 'selector' => '.mouse'],
-            ['label' => 'Gamepad', 'selector' => '.gamepad'],
-            ['label' => 'Experimental', 'selector' => '.experimental'],
+            ['label' => 'Singleplayer', 'selector' => '.singleplayer', 'group' => 'Players'],
+            ['label' => 'Multiplayer', 'selector' => '.multiplayer', 'group' => 'Players'],
+            ['label' => 'Keyboard', 'selector' => '.keyboard', 'group' => 'Controls'],
+            ['label' => 'Mouse', 'selector' => '.mouse', 'group' => 'Controls'],
+            ['label' => 'Gamepad', 'selector' => '.gamepad', 'group' => 'Controls'],
+            ['label' => 'Experimental', 'selector' => '.experimental', 'group' => 'Controls'],
         ],
     ],
 

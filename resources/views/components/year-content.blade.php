@@ -11,9 +11,19 @@
     $usedCategories = collect($projects)->pluck('category')->filter(fn($key) => is_string($key) && isset($yearCategories[$key]))->unique()->all();
     foreach (array_keys($yearCategories) as $categoryKey) {
         if (in_array($categoryKey, $usedCategories, true)) {
-            $projectFilters[] = ['label' => $yearCategories[$categoryKey]['name'], 'selector' => '.category-' . $categoryKey];
+            $projectFilters[] = ['label' => $yearCategories[$categoryKey]['name'], 'selector' => '.category-' . $categoryKey, 'group' => config('jam.labels.category')];
         }
     }
+
+    // Filters that share a `group` stand together under its name; one of a group can be active at a time.
+    $filterGroups = [];
+    foreach ($projectFilters as $projectFilter) {
+        $filterGroups[(string) ($projectFilter['group'] ?? '')][] = $projectFilter;
+    }
+    $filterButtonClasses = 'filter-btn group shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border font-semibold transition-colors '
+        . 'bg-white border-gray-300 text-gray-800 hover:bg-gray-100 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600 '
+        . 'aria-pressed:bg-primary-600 aria-pressed:border-primary-600 aria-pressed:text-white aria-pressed:hover:bg-primary-700 '
+        . 'dark:aria-pressed:bg-primary-600 dark:aria-pressed:border-primary-600 dark:aria-pressed:text-white dark:aria-pressed:hover:bg-primary-700';
 @endphp
 
         <!-- Page Header -->
@@ -75,14 +85,23 @@
                 </button>
             </div>
             @if(count($projectFilters) > 0)
-            <div class="flex w-full md:w-auto gap-3 md:gap-4 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-2 md:pb-0" id="filter-buttons">
-                <button type="button" class="filter-btn active shrink-0 whitespace-nowrap px-6 py-2 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors"
-                        data-filter="*">All {{ config('jam.labels.projects') }}
+            <div class="flex w-full items-center gap-x-8 gap-y-3 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-2 md:pb-0" id="filter-buttons">
+                <button type="button" class="{{ $filterButtonClasses }}" data-filter="*" aria-pressed="true">
+                    <svg class="hidden group-aria-pressed:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    All {{ config('jam.labels.projects') }}
                 </button>
-                @foreach($projectFilters as $projectFilter)
-                <button type="button" class="filter-btn shrink-0 whitespace-nowrap px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-                        data-filter="{{ $projectFilter['selector'] }}">{{ $projectFilter['label'] }}
-                </button>
+                @foreach($filterGroups as $groupLabel => $groupFilters)
+                <div class="flex shrink-0 items-center gap-2" role="group" @if($groupLabel !== '') aria-label="{{ $groupLabel }}" @endif>
+                    @if($groupLabel !== '')
+                    <span class="text-sm font-semibold text-gray-700 dark:text-gray-300" aria-hidden="true">{{ $groupLabel }}</span>
+                    @endif
+                    @foreach($groupFilters as $projectFilter)
+                    <button type="button" class="{{ $filterButtonClasses }}" data-filter="{{ $projectFilter['selector'] }}" aria-pressed="false">
+                        <svg class="hidden group-aria-pressed:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        {{ $projectFilter['label'] }}
+                    </button>
+                    @endforeach
+                </div>
                 @endforeach
             </div>
             @endif
@@ -276,18 +295,22 @@
             const emptyMessage = document.getElementById('projects-empty');
             const resetBtn = document.getElementById('projects-reset');
 
-            function getActiveCategoryFilter() {
-                const active = document.querySelector('.filter-btn.active');
-                return active ? active.getAttribute('data-filter') : '*';
+            const allButton = document.querySelector('.filter-btn[data-filter="*"]');
+
+            // The selectors of the pressed filters, one per group at most. A card has to match all of them.
+            function getActiveFilters() {
+                return Array.from(filterButtons)
+                    .filter(button => button !== allButton && button.getAttribute('aria-pressed') === 'true')
+                    .map(button => button.getAttribute('data-filter'));
             }
 
             function applyFilters() {
-                const categoryFilter = getActiveCategoryFilter();
+                const activeFilters = getActiveFilters();
                 const searchTerm = (searchInput ? searchInput.value : '').trim().toLowerCase();
                 let shown = 0;
 
                 projectCards.forEach(card => {
-                    const matchesCategory = categoryFilter === '*' || card.matches(categoryFilter);
+                    const matchesCategory = activeFilters.every(selector => card.matches(selector));
                     const matchesSearch = !searchTerm || (
                         (card.getAttribute('data-project-name') || '').includes(searchTerm) ||
                         (card.getAttribute('data-team-name') || '').includes(searchTerm)
@@ -317,14 +340,20 @@
                 }
             }
 
+            // Pressing a filter releases the others of its group, pressing it again releases it. "All" releases every filter.
             function selectFilter(button) {
-                    filterButtons.forEach(btn => {
-                        btn.classList.remove('active', 'bg-primary-600', 'text-white');
-                        btn.classList.add('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
-                    });
-                    button.classList.add('active', 'bg-primary-600', 'text-white');
-                    button.classList.remove('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
-                    applyFilters();
+                if (button === allButton) {
+                    filterButtons.forEach(other => other.setAttribute('aria-pressed', 'false'));
+                } else {
+                    const wasPressed = button.getAttribute('aria-pressed') === 'true';
+                    const group = button.closest('[role="group"]');
+                    (group ? group.querySelectorAll('.filter-btn') : [button]).forEach(other => other.setAttribute('aria-pressed', 'false'));
+                    button.setAttribute('aria-pressed', wasPressed ? 'false' : 'true');
+                }
+                if (allButton) {
+                    allButton.setAttribute('aria-pressed', getActiveFilters().length === 0 ? 'true' : 'false');
+                }
+                applyFilters();
             }
 
             filterButtons.forEach(button => {
@@ -338,10 +367,9 @@
                     if (searchInput) {
                         searchInput.value = '';
                     }
-                    const all = document.querySelector('.filter-btn[data-filter="*"]');
-                    if (all) {
-                        selectFilter(all);
-                        all.focus();
+                    if (allButton) {
+                        selectFilter(allButton);
+                        allButton.focus();
                     } else {
                         applyFilters();
                     }
