@@ -1,6 +1,5 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ $page->title() }}</title>
 
 {{-- Preload critical assets to reduce request chain (discover earlier, fetch in parallel) --}}
 @if(!Vite::running() && !config('hyde.load_app_styles_from_cdn', false))
@@ -62,6 +61,10 @@
     
     $ogMeta = (new \HagenbergJams\JamEngine\Helpers\OpenGraphMeta())->getMetaTags($ogContext);
 @endphp
+
+{{-- The title of the tab is the one for sharing: the name as it is written in the data, then the site. Hyde's own
+     title starts every tab with the site name and writes the name from the URL of the page. --}}
+<title>{{ $ogMeta['title'] !== '' ? $ogMeta['title'] : $page->title() }}</title>
 
 {{-- Meta Description (separate from OG for better SEO) --}}
 <meta name="description" content="{{ $ogMeta['description'] }}">

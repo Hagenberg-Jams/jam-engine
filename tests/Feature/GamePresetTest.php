@@ -140,3 +140,11 @@ it('marks the year of a project in the menu, on its project pages too', function
     expect($project)->toMatch('#<a href="/2025(\.html)?"\s+class="[^"]*font-bold[^"]*"\s+aria-current="true"#')
         ->not->toContain('aria-current="page"');
 });
+
+it('titles a tab with the name as written in the data, before the name of the site', function (string $file, string $title): void {
+    expect(page($GLOBALS['gameSite'], $file))->toContain("<title>{$title}</title>");
+})->with([
+    ['2025/space-game.html', 'Space Game - Test Jam 2025'],
+    ['person/ann-example.html', 'Ann Example - Test Jam'],
+    ['index.html', 'Test Jam'],
+]);
