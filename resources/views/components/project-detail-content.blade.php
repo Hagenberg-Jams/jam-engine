@@ -1,11 +1,17 @@
 @php
     // Expected variables:
-    // $year, $jam, $projectSlug, $projectName, $description, $players, $controls, $controlsText, $videos, $images, $downloads, $headerImage, $team
+    // $year, $jam, $projectSlug, $projectName, $description, $players, $controls, $controlsText, $videos, $images, $downloads, $headerImage, $team, $category, $awards
     $sections = config('jam.project.sections', []);
     // The header image opens the page, when the site shows one at all. It is then left out of the sections below.
     $heroImage = in_array('header-image', $sections, true) && !empty($headerImage) && file_exists(base_path("_media/{$year}/{$headerImage}"));
     $heroSize = $heroImage ? @getimagesize(base_path("_media/{$year}/{$headerImage}")) : false;
-    $hasDownloads = in_array('downloads', $sections, true) && count($downloads ?? []) > 0;
+    // The downloads and the key facts stand beside the text on wide screens and above it on narrow ones, so the
+    // download is in view without a jump link. A site without these sections keeps one column.
+    $sections = array_values(array_filter($sections, fn ($section) => !($heroImage && $section === 'header-image')));
+    $asideSections = array_values(array_intersect(['downloads', 'info'], $sections));
+    $textSections = array_values(array_intersect($sections, ['description', 'controls']));
+    $twoColumns = count($asideSections) > 0 && count($textSections) > 0;
+    $firstText = $twoColumns ? array_search($textSections[0], $sections, true) : null;
 @endphp
 
 <!-- Page Header -->
@@ -21,25 +27,28 @@
         <div class="mb-3">
             <a href="/{{ $year }}" class="inline-block py-2 text-primary-100 hover:text-white transition-colors">← Back to {{ $year }}</a>
         </div>
-        <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div>
             <div class="min-w-0">
                 <h1 class="text-4xl md:text-5xl font-bold mb-2 text-balance break-words">{{ $projectName }}</h1>
                 @if(isset($team['name']))
                     <p class="text-xl text-primary-100 break-words">{{ $team['name'] }}</p>
                 @endif
-                @if(!empty($category))
-                    <p class="mt-4"><span class="inline-block rounded-full bg-white/15 px-4 py-1 text-sm font-semibold" title="{{ $category['description'] }}">{{ config('jam.labels.category') }}: {{ $category['name'] }}</span></p>
+                @if(!empty($awards) || !empty($category))
+                    <p class="mt-4 flex flex-wrap gap-2">
+                        @foreach($awards ?? [] as $award)
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1 text-sm font-semibold text-gray-900">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 4m10-4h3a3 3 0 01-3 4"></path>
+                                </svg>
+                                Winner: {{ $award }}
+                            </span>
+                        @endforeach
+                        @if(!empty($category))
+                            <span class="inline-block rounded-full bg-white/15 px-4 py-1 text-sm font-semibold" title="{{ $category['description'] }}">{{ config('jam.labels.category') }}: {{ $category['name'] }}</span>
+                        @endif
+                    </p>
                 @endif
             </div>
-            @if($hasDownloads)
-                <a href="#download"
-                   class="inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 font-semibold text-primary-700 hover:bg-primary-50 transition-colors">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
-                    </svg>
-                    Download
-                </a>
-            @endif
         </div>
     </div>
 </section>
@@ -47,27 +56,35 @@
 <!-- Project Details -->
 <section class="py-16 bg-white dark:bg-gray-900">
     <div class="container mx-auto px-4">
-        @foreach($sections as $section)
-            @continue($heroImage && $section === 'header-image')
-            @include('components.project.' . $section)
-        @endforeach
+        @if($twoColumns)
+            @foreach($sections as $index => $section)
+                @continue(in_array($section, $asideSections, true) || in_array($section, $textSections, true))
+                @if($index < $firstText)
+                    @include('components.project.' . $section)
+                @endif
+            @endforeach
+            <div class="mb-12 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+                <aside class="rounded-lg bg-gray-100 dark:bg-gray-800 p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1" aria-label="Download and key facts">
+                    @foreach($asideSections as $section)
+                        @include('components.project.' . $section)
+                    @endforeach
+                </aside>
+                <div class="min-w-0 lg:col-start-1 lg:row-start-1 [&>*:last-child]:mb-0">
+                    @foreach($textSections as $section)
+                        @include('components.project.' . $section)
+                    @endforeach
+                </div>
+            </div>
+            @foreach($sections as $index => $section)
+                @continue(in_array($section, $asideSections, true) || in_array($section, $textSections, true))
+                @if($index > $firstText)
+                    @include('components.project.' . $section)
+                @endif
+            @endforeach
+        @else
+            @foreach($sections as $section)
+                @include('components.project.' . $section)
+            @endforeach
+        @endif
     </div>
 </section>
-
-@push('styles')
-    <link href="https://cdn.jsdelivr.net/npm/glightbox@3.2.0/dist/css/glightbox.min.css" rel="stylesheet">
-@endpush
-
-@push('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/glightbox@3.2.0/dist/js/glightbox.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const lightbox = GLightbox({
-                selector: '[data-lightbox="gallery-{{ $projectSlug }}"]',
-                touchNavigation: true,
-                loop: true,
-                autoplayVideos: false,
-            });
-        });
-    </script>
-@endpush

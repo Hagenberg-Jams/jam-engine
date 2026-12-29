@@ -1,7 +1,8 @@
 <!-- Description -->
         <div class="prose prose-lg dark:prose-invert max-w-none mb-12">
             <h2 class="text-3xl font-bold mb-6 dark:text-white">{{ config('jam.labels.about_project') }}</h2>
-            <div class="text-gray-700 dark:text-gray-300">
+            {{-- A measure of about 70 characters, so that long descriptions stay readable on wide screens. --}}
+            <div class="max-w-2xl text-gray-700 dark:text-gray-300">
                 @php
                     // Split by double line breaks (paragraphs)
                     $paragraphs = preg_split('/\n\s*\n/', trim($description));

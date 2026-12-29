@@ -27,6 +27,10 @@
         $headerImage = $projectEntry['headerimage'] ?? '';
         $categories = \HagenbergJams\JamEngine\JamData::categories((int) $year);
         $category = is_string($projectEntry['category'] ?? null) ? ($categories[$projectEntry['category']] ?? null) : null;
+        // The awards of the project by name, in the order of the awards of its year.
+        $awardNames = \HagenbergJams\JamEngine\JamData::awards((int) $year);
+        $won = array_filter(array_map('trim', explode(',', (string) ($projectEntry['winner'] ?? 'no'))), fn ($award) => $award !== '' && $award !== 'no');
+        $awards = [...array_values(array_intersect_key($awardNames, array_flip($won))), ...array_map('ucfirst', array_values(array_diff($won, array_keys($awardNames))))];
     }
 @endphp
 
@@ -54,6 +58,7 @@
         'headerImage' => $headerImage,
         'team' => $team ?? [],
         'category' => $category,
+        'awards' => $awards,
     ])
 @endif
 @endsection

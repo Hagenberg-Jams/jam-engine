@@ -19,11 +19,18 @@ it('renders the game sections', function (): void {
         ->toContain('<li><strong>Move:</strong> WASD</li>')
         ->toContain("Press Start<br>\nto play.")
         ->toContain('/games/2025/space-game-Windows.zip')
-        // The download says what it is, and the header of the page leads to it.
+        // The download says what it is. It stands beside the text with the key facts, so no link has to jump to it.
         ->toContain('Download for Windows')
         ->toContain('(.zip, 84 MB)')
-        ->toContain('href="#download"')
-        ->toContain('id="download"');
+        ->toContain('id="download"')
+        ->not->toContain('href="#download"')
+        // Help for what comes after the download, only for the systems there is a download for.
+        ->toContain('How to run the game')
+        ->toContain('Run anyway')
+        ->not->toContain('Open Anyway')
+        // The award of the project stands in the header of its page.
+        ->toMatch('#<h1[^>]*>Space Game</h1>.*?Winner: Jury Award\\s*</span>#s');
+    expect($html)->toMatch('#<aside[^>]*aria-label="Download and key facts".*?id="download".*?<dt[^>]*>Players</dt>.*?</aside>.*?About the Game#s');
 });
 
 it('renders the filters, cards and awards on the year page', function (): void {
@@ -123,4 +130,13 @@ it('keeps the old command names as aliases', function (): void {
     $output = runHyde($site, 'list jam')->getOutput();
 
     expect($output)->toContain('jam:add-project')->toContain('gamejam:add-game');
+});
+
+it('marks the year of a project in the menu, on its project pages too', function (): void {
+    $year = page($GLOBALS['gameSite'], '2025.html');
+    $project = page($GLOBALS['gameSite'], '2025/space-game.html');
+
+    expect($year)->toMatch('#<a href="/2025(\.html)?"\s+class="[^"]*font-bold[^"]*"\s+aria-current="page"#');
+    expect($project)->toMatch('#<a href="/2025(\.html)?"\s+class="[^"]*font-bold[^"]*"\s+aria-current="true"#')
+        ->not->toContain('aria-current="page"');
 });
