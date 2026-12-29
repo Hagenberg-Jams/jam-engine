@@ -15,8 +15,15 @@ it('renders the game sections', function (): void {
 
     expect($html)->toContain('About the Game')
         ->toContain('2–4 Players')
-        ->toContain('Move: WASD')
-        ->toContain('/games/2025/space-game-Windows.zip');
+        // The controls are Markdown: a list from the README, and plain lines keep their line breaks.
+        ->toContain('<li><strong>Move:</strong> WASD</li>')
+        ->toContain("Press Start<br>\nto play.")
+        ->toContain('/games/2025/space-game-Windows.zip')
+        // The download says what it is, and the header of the page leads to it.
+        ->toContain('Download for Windows')
+        ->toContain('(.zip, 84 MB)')
+        ->toContain('href="#download"')
+        ->toContain('id="download"');
 });
 
 it('renders the filters, cards and awards on the year page', function (): void {
@@ -24,9 +31,17 @@ it('renders the filters, cards and awards on the year page', function (): void {
 
     expect($html)->toContain('data-filter=".singleplayer"')
         ->toContain('project-card multiplayer keyboard gamepad')
+        // The image of a card links to the project, next to the title.
+        ->toContain('<a href="/2025/space-game" tabindex="-1" aria-hidden="true"')
         ->toContain('Jury Award')
         ->toContain('Details and Download')
-        ->toContain('placeholder="Search games or teams…"');
+        ->toContain('placeholder="Search games or teams…"')
+        // The header names the jam. The team and the award are text in the card.
+        ->toContain('Game Jam 2025</h1>')
+        ->toContain('by Rockets')
+        ->toContain('Winner: Jury Award')
+        // A search or filter without a match says so.
+        ->toContain('id="projects-empty"');
 });
 
 it('does not announce a jam when none is upcoming', function (): void {

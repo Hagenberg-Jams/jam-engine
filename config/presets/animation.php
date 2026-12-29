@@ -33,7 +33,7 @@ return [
             'title_hint' => 'Replace "Animation title" with the title of your animation.',
             'sections' => [
                 ['heading' => 'Team', 'required' => true, 'hint' => 'Your team name.'],
-                ['heading' => 'Team Members', 'aliases' => ['Members'], 'required' => true, 'hint' => 'One person per line, with the name that should appear on the website.', 'list' => true],
+                ['heading' => 'Team Members', 'aliases' => ['Members'], 'required' => true, 'hint' => 'One person per line, written as it should appear on the website. Use your nickname if you do not want your real name there.', 'list' => true],
                 ['heading' => 'Description', 'required' => true, 'hint' => 'In English: what is your animation about?'],
                 ['heading' => 'Award Categories', 'required' => false, 'hint' => 'Optional: one award category per line, for example: - Category 1', 'list' => true],
                 ['heading' => 'Credits', 'required' => false, 'hint' => 'Optional: music, sounds or other material you did not make yourselves, with its source and licence.'],
