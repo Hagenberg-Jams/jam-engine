@@ -203,6 +203,11 @@
         @if(count($projects) === 0)
             <p class="text-center text-gray-600 dark:text-gray-400 text-lg">No {{ config('jam.labels.projects_lower') }} have been published for this year yet.</p>
         @endif
+        @if(count($projects) > 0)
+            {{-- How many projects the filters and the search leave. Empty while nothing is set; its height stays, so the grid does not jump. --}}
+            <p id="projects-count" role="status" class="mb-6 min-h-6 text-center text-gray-700 dark:text-gray-300"
+               data-total="{{ count($projects) }}" data-singular="{{ config('jam.labels.project_lower') }}" data-plural="{{ config('jam.labels.projects_lower') }}"></p>
+        @endif
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="projects-grid">
             @foreach($projects as $entry)
                 @php
@@ -322,6 +327,7 @@
             const resetBtn = document.getElementById('projects-reset');
 
             const allButton = document.querySelector('.filter-btn[data-filter="*"]');
+            const countLine = document.getElementById('projects-count');
 
             // The selectors of the pressed filters, one per group at most. A card has to match all of them.
             function getActiveFilters() {
@@ -364,8 +370,17 @@
                 if (emptyMessage) {
                     emptyMessage.hidden = shown > 0;
                 }
+                const narrowed = searchTerm !== '' || activeFilters.length > 0;
                 if (clearBtn) {
-                    clearBtn.hidden = searchTerm === '' && activeFilters.length === 0;
+                    clearBtn.hidden = !narrowed;
+                }
+                if (countLine) {
+                    const total = Number(countLine.dataset.total);
+                    const noun = total === 1 ? countLine.dataset.singular : countLine.dataset.plural;
+                    const text = narrowed ? `Showing ${shown} of ${total} ${noun}` : '';
+                    if (countLine.textContent !== text) {
+                        countLine.textContent = text;
+                    }
                 }
             }
 

@@ -165,8 +165,14 @@ test.describe('game site', () => {
         const singleplayer = page.locator('.filter-btn', { hasText: 'Singleplayer' });
         await expect(all).toHaveAttribute('aria-pressed', 'true');
 
+        // A status line says how many are left, only while something is set.
+        const count = page.locator('#projects-count');
+        await expect(count).toHaveAttribute('role', 'status');
+        await expect(count).toHaveText('');
+
         await singleplayer.click();
         await expect(page.locator('.project-card')).toBeHidden();
+        await expect(count).toHaveText('Showing 0 of 1 game');
         await expect(singleplayer).toHaveAttribute('aria-pressed', 'true');
         await expect(all).toHaveAttribute('aria-pressed', 'false');
 
@@ -174,6 +180,7 @@ test.describe('game site', () => {
         await page.locator('.filter-btn', { hasText: 'Multiplayer' }).click();
         await expect(singleplayer).toHaveAttribute('aria-pressed', 'false');
         await expect(page.locator('.project-card')).toBeVisible();
+        await expect(count).toHaveText('Showing 1 of 1 game');
 
         await all.click();
         await expect(page.locator('.project-card')).toBeVisible();
@@ -189,6 +196,7 @@ test.describe('game site', () => {
         await expect(page.locator('#project-search-input')).toHaveValue('');
         await expect(all).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('#project-search-clear')).toBeHidden();
+        await expect(count).toHaveText('');
     });
 
     test('the theme toggle switches to dark mode and remembers it', async ({ page }) => {
