@@ -23,7 +23,9 @@ it('renders the game sections', function (): void {
         ->toContain('Download for Windows')
         ->toContain('(.zip, 84 MB)')
         ->toContain('id="download"')
-        ->not->toContain('href="#download"');
+        ->not->toContain('href="#download"')
+        // The award of the project stands in the header of its page.
+        ->toMatch('#<h1[^>]*>Space Game</h1>.*?Winner: Jury Award\\s*</span>#s');
     expect($html)->toMatch('#<aside[^>]*aria-label="Download and key facts".*?id="download".*?<dt[^>]*>Players</dt>.*?</aside>.*?About the Game#s');
 });
 
@@ -124,4 +126,13 @@ it('keeps the old command names as aliases', function (): void {
     $output = runHyde($site, 'list jam')->getOutput();
 
     expect($output)->toContain('jam:add-project')->toContain('gamejam:add-game');
+});
+
+it('marks the year of a project in the menu, on its project pages too', function (): void {
+    $year = page($GLOBALS['gameSite'], '2025.html');
+    $project = page($GLOBALS['gameSite'], '2025/space-game.html');
+
+    expect($year)->toMatch('#<a href="/2025(\.html)?"\s+class="[^"]*font-bold[^"]*"\s+aria-current="page"#');
+    expect($project)->toMatch('#<a href="/2025(\.html)?"\s+class="[^"]*font-bold[^"]*"\s+aria-current="true"#')
+        ->not->toContain('aria-current="page"');
 });

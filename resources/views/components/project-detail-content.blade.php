@@ -1,6 +1,6 @@
 @php
     // Expected variables:
-    // $year, $jam, $projectSlug, $projectName, $description, $players, $controls, $controlsText, $videos, $images, $downloads, $headerImage, $team
+    // $year, $jam, $projectSlug, $projectName, $description, $players, $controls, $controlsText, $videos, $images, $downloads, $headerImage, $team, $category, $awards
     $sections = config('jam.project.sections', []);
     // The header image opens the page, when the site shows one at all. It is then left out of the sections below.
     $heroImage = in_array('header-image', $sections, true) && !empty($headerImage) && file_exists(base_path("_media/{$year}/{$headerImage}"));
@@ -33,8 +33,20 @@
                 @if(isset($team['name']))
                     <p class="text-xl text-primary-100 break-words">{{ $team['name'] }}</p>
                 @endif
-                @if(!empty($category))
-                    <p class="mt-4"><span class="inline-block rounded-full bg-white/15 px-4 py-1 text-sm font-semibold" title="{{ $category['description'] }}">{{ config('jam.labels.category') }}: {{ $category['name'] }}</span></p>
+                @if(!empty($awards) || !empty($category))
+                    <p class="mt-4 flex flex-wrap gap-2">
+                        @foreach($awards ?? [] as $award)
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1 text-sm font-semibold text-gray-900">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 4m10-4h3a3 3 0 01-3 4"></path>
+                                </svg>
+                                Winner: {{ $award }}
+                            </span>
+                        @endforeach
+                        @if(!empty($category))
+                            <span class="inline-block rounded-full bg-white/15 px-4 py-1 text-sm font-semibold" title="{{ $category['description'] }}">{{ config('jam.labels.category') }}: {{ $category['name'] }}</span>
+                        @endif
+                    </p>
                 @endif
             </div>
         </div>
