@@ -9,6 +9,7 @@ use function array_map;
 use function exec;
 use function file_exists;
 use function file_put_contents;
+use function filesize;
 use function glob;
 
 use HagenbergJams\JamEngine\JamData;
@@ -935,6 +936,8 @@ class AddProjectCommand extends Command
                 'file' => $newFileName,
                 'platform' => $platform,
                 'checksum' => $checksum,
+                // In bytes, shown next to the download.
+                'size' => (int) filesize($targetPath),
             ];
 
             $this->info("  ✓ Processed: {$originalFileName} → {$newFileName} ({$platform})");

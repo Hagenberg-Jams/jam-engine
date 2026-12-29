@@ -29,6 +29,14 @@
                             } else {
                                 $label = 'Download';
                             }
+                            // File type and size, as far as the data has them. The size is in bytes.
+                            $details = [];
+                            if (!$playsInBrowser && $extension !== '') {
+                                $details[] = '.' . $extension;
+                            }
+                            if (!$playsInBrowser && is_int($download['size'] ?? null) && $download['size'] > 0) {
+                                $details[] = \HagenbergJams\JamEngine\FileSize::format($download['size']);
+                            }
                         @endphp
                         <a href="{{ $downloadUrl }}"
                            class="inline-flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-4 rounded-lg text-center font-semibold transition-colors"
@@ -42,7 +50,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
                                 </svg>
                             @endif
-                            <span>{{ $label }}@if(!$playsInBrowser && $extension !== '') <span class="font-normal">(.{{ $extension }})</span>@endif</span>
+                            <span>{{ $label }}@if(count($details) > 0) <span class="font-normal">({{ implode(', ', $details) }})</span>@endif</span>
                         </a>
                     @endforeach
                 </div>

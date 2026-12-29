@@ -21,7 +21,7 @@ it('renders the game sections', function (): void {
         ->toContain('/games/2025/space-game-Windows.zip')
         // The download says what it is, and the header of the page leads to it.
         ->toContain('Download for Windows')
-        ->toContain('(.zip)')
+        ->toContain('(.zip, 84 MB)')
         ->toContain('href="#download"')
         ->toContain('id="download"');
 });

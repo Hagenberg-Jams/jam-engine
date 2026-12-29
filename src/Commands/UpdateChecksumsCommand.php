@@ -6,6 +6,7 @@ namespace HagenbergJams\JamEngine\Commands;
 
 use function file_exists;
 use function file_put_contents;
+use function filesize;
 use function glob;
 use function hash_file;
 
@@ -18,7 +19,7 @@ use function preg_match;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Command to calculate and update SHA256 checksums for project download files in YAML data files.
+ * Command to calculate and update SHA256 checksums and sizes for project download files in YAML data files.
  *
  * Run this command after adding or updating project ZIP files to update the checksums in the YAML files.
  * This allows the build task to skip copying unchanged files by comparing checksums.
@@ -30,7 +31,7 @@ class UpdateChecksumsCommand extends Command
 
     protected $signature = 'jam:update-checksums {--year= : Only update checksums for a specific year}';
 
-    protected $description = 'Calculate and update SHA256 checksums for project download files in YAML data files';
+    protected $description = 'Calculate and update SHA256 checksums and sizes for project download files in YAML data files';
 
     public function handle(): int
     {
@@ -41,7 +42,7 @@ class UpdateChecksumsCommand extends Command
             return 1;
         }
 
-        $this->info('Updating checksums for project download files...');
+        $this->info('Updating checksums and sizes for project download files...');
         $this->newLine();
 
         $totalUpdated = 0;
@@ -51,16 +52,16 @@ class UpdateChecksumsCommand extends Command
             $totalUpdated += $updated;
 
             if ($updated > 0) {
-                $this->info("Updated {$updated} checksum(s) for year {$year}");
+                $this->info("Updated {$updated} download(s) for year {$year}");
             }
         }
 
         $this->newLine();
 
         if ($totalUpdated > 0) {
-            $this->info("Successfully updated {$totalUpdated} checksum(s) total");
+            $this->info("Successfully updated {$totalUpdated} download(s) total");
         } else {
-            $this->info('All checksums are up to date');
+            $this->info('All checksums and sizes are up to date');
         }
 
         return 0;
@@ -151,16 +152,26 @@ class UpdateChecksumsCommand extends Command
                     continue;
                 }
 
-                // Update checksum if it's missing or different
+                // The size in bytes is stored next to the checksum, for the download button.
+                $size = filesize($filePath);
+
+                // Update the entry if its checksum or its size is missing or different
                 $existingChecksum = $download['checksum'] ?? null;
-                if (!isset($download['checksum']) || (is_string($existingChecksum) && $existingChecksum !== $checksum)) {
+                $checksumDiffers = !isset($download['checksum']) || (is_string($existingChecksum) && $existingChecksum !== $checksum);
+                $sizeDiffers = $size !== false && ($download['size'] ?? null) !== $size;
+                if ($checksumDiffers || $sizeDiffers) {
                     if (!is_array($data[$index]) || !is_array($data[$index]['download'] ?? null)) {
                         continue;
                     }
                     if (!is_array($data[$index]['download'][$downloadIndex] ?? null)) {
                         continue;
                     }
-                    $data[$index]['download'][$downloadIndex]['checksum'] = $checksum;
+                    if ($checksumDiffers) {
+                        $data[$index]['download'][$downloadIndex]['checksum'] = $checksum;
+                    }
+                    if ($sizeDiffers) {
+                        $data[$index]['download'][$downloadIndex]['size'] = $size;
+                    }
                     $hasChanges = true;
                     $updated++;
                 }

@@ -7,4 +7,4 @@
   team: { name: 'Rockets', members: ['Ann Example', 'Bo Tester'] }
   winner: jury
   download:
-    - { file: space-game-Windows.zip, platform: Windows }
+    - { file: space-game-Windows.zip, platform: Windows, size: 84300000 }
