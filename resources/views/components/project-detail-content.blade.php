@@ -51,7 +51,7 @@
                     @include('components.project.' . $section)
                 @endif
             @endforeach
-            <div class="mb-12 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+            <div class="mb-12 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
                 <aside class="rounded-lg bg-gray-100 dark:bg-gray-800 p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1" aria-label="Download and key facts">
                     @foreach($asideSections as $section)
                         @include('components.project.' . $section)

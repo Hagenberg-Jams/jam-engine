@@ -48,7 +48,7 @@
                             }
                         @endphp
                         <a href="{{ $downloadUrl }}"
-                           class="flex items-center gap-3 bg-primary-600 hover:bg-primary-700 text-white px-5 py-3.5 rounded-lg font-semibold transition-colors"
+                           class="flex items-center gap-3 bg-primary-600 hover:bg-primary-700 text-white px-4 py-3.5 rounded-lg font-semibold transition-colors"
                            @if(!$isUrl) download @endif>
                             @if($playsInBrowser)
                                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -59,7 +59,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
                                 </svg>
                             @endif
-                            <span>{{ $label }}@if(count($details) > 0) <span class="block text-sm font-normal">({{ implode(', ', $details) }})</span>@endif</span>
+                            <span>{{ $label }}@if(count($details) > 0) <span class="whitespace-nowrap font-normal">({{ implode(', ', $details) }})</span>@endif</span>
                         </a>
                     @endforeach
                 </div>
