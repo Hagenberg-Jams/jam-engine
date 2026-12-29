@@ -24,6 +24,10 @@ it('renders the game sections', function (): void {
         ->toContain('(.zip, 84 MB)')
         ->toContain('id="download"')
         ->not->toContain('href="#download"')
+        // Help for what comes after the download, only for the systems there is a download for.
+        ->toContain('How to run the game')
+        ->toContain('Run anyway')
+        ->not->toContain('Open Anyway')
         // The award of the project stands in the header of its page.
         ->toMatch('#<h1[^>]*>Space Game</h1>.*?Winner: Jury Award\\s*</span>#s');
     expect($html)->toMatch('#<aside[^>]*aria-label="Download and key facts".*?id="download".*?<dt[^>]*>Players</dt>.*?</aside>.*?About the Game#s');

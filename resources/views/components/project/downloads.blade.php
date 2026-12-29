@@ -66,5 +66,29 @@
                 @if($hasWebArchive)
                     <p class="mt-4 text-sm text-gray-700 dark:text-gray-300">The web build is a download. It does not start when you open its file directly: unzip it and serve the folder with a local web server.</p>
                 @endif
+                @php
+                    // What to do after the download, for the systems this project has a download for.
+                    $runHelp = [
+                        'windows' => ['Windows', 'Windows may warn that it protected your PC, because the app is not signed. Choose "More info", then "Run anyway".'],
+                        'macos' => ['macOS', 'macOS blocks apps that are not signed. Try to open the app once, then allow it under System Settings, Privacy & Security, with "Open Anyway".'],
+                        'linux' => ['Linux', 'Allow the file to run as a program first: in its properties under Permissions, or with chmod +x in a terminal.'],
+                    ];
+                    $downloadPlatforms = collect($downloads)->pluck('platform')->map(fn ($platform) => strtolower((string) $platform))->all();
+                    $runHelp = array_intersect_key($runHelp, array_flip($downloadPlatforms));
+                @endphp
+                @if(count($runHelp) > 0)
+                    <details class="mt-4 text-sm text-gray-700 dark:text-gray-300">
+                        <summary class="-mx-2 w-fit cursor-pointer rounded px-2 py-3 font-semibold hover:bg-gray-200 dark:hover:bg-gray-700">How to run the {{ config('jam.labels.project_lower') }}</summary>
+                        <p class="mt-2">Unzip the download first, then start the {{ config('jam.labels.project_lower') }} from the unzipped folder. It does not run from inside the ZIP file.</p>
+                        <dl class="mt-3 space-y-3">
+                            @foreach($runHelp as [$system, $advice])
+                                <div>
+                                    <dt class="font-semibold dark:text-white">{{ $system }}</dt>
+                                    <dd>{{ $advice }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    </details>
+                @endif
             </div>
         @endif
