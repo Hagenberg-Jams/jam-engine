@@ -12,10 +12,10 @@
 <section class="bg-primary-600 text-white py-16">
     <div class="container mx-auto px-4">
         <div class="mb-4">
-            <a href="/people" class="text-primary-200 hover:text-white transition-colors">← Back to People</a>
+            <a href="/people" class="text-primary-100 hover:text-white transition-colors">← Back to People</a>
         </div>
         <h1 class="text-4xl md:text-5xl font-bold mb-2">{{ $personName }}</h1>
-        <p class="text-xl text-primary-200">
+        <p class="text-xl text-primary-100">
             {{ $totalProjects }} {{ $totalProjects !== 1 ? config('jam.labels.projects') : config('jam.labels.project') }} 
             @if(count($years) > 0)
                 in {{ count($years) }} {{ count($years) !== 1 ? config('jam.labels.jams') : config('jam.labels.jam') }}

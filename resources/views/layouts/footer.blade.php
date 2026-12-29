@@ -86,8 +86,8 @@
                 ]);
             @endphp
                 @if($adminLinks !== [])
-                    <span class="text-gray-500"> | Admin:
-                        @foreach($adminLinks as $path => $label)<a href="/admin/{{ $path }}" rel="nofollow" class="text-gray-500 hover:text-gray-300 transition-colors">{{ $label }}</a>{{ $loop->last ? '' : ', ' }}@endforeach
+                    <span class="text-gray-400"> | Admin:
+                        @foreach($adminLinks as $path => $label)<a href="/admin/{{ $path }}" rel="nofollow" class="text-gray-400 hover:text-white transition-colors">{{ $label }}</a>{{ $loop->last ? '' : ', ' }}@endforeach
                     </span>
                 @endif
             </p>

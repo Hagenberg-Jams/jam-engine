@@ -41,7 +41,7 @@
 @if($current)
     <section id="upcoming-jam" aria-labelledby="upcoming-jam-heading"
              class="pointer-events-auto mx-auto mb-6 md:mb-8 max-w-2xl rounded-2xl border border-white/20 bg-black/40 px-5 py-4 md:px-10 md:py-7 backdrop-blur-sm shadow-2xl">
-        <p class="uppercase tracking-widest text-xs md:text-sm text-primary-200 font-semibold">
+        <p class="uppercase tracking-widest text-xs md:text-sm text-primary-100 font-semibold">
             @if($running) {{ config('jam.labels.jam') }} {{ $current['year'] }} · Happening now @else Next {{ config('jam.labels.jam') }} @endif
         </p>
         <h2 id="upcoming-jam-heading" class="text-2xl md:text-3xl font-bold mt-1 text-balance">{{ JamSchedule::formatDates($current['jam']) }}</h2>
@@ -52,7 +52,7 @@
                 <span class="block text-sm text-gray-300 mt-1">{{ $topicJam['release']->format('l, j F, H:i') }}</span>
             </p>
             <div id="hero-topic" class="@unless($topic) hidden @endunless mt-3 pt-3 md:mt-5 md:pt-5 border-t border-white/20" aria-live="polite">
-                <p class="uppercase tracking-widest text-xs md:text-sm text-primary-200 font-semibold">Topic {{ $topicJam['year'] }}</p>
+                <p class="uppercase tracking-widest text-xs md:text-sm text-primary-100 font-semibold">Topic {{ $topicJam['year'] }}</p>
                 <p id="hero-topic-text" class="text-3xl md:text-5xl font-bold mt-1 text-balance">{{ $topic }}</p>
                 <p id="hero-topic-description" class="@if($topicTeaser === '') hidden @endif mt-2 md:mt-3 text-gray-100 line-clamp-2 md:line-clamp-3 whitespace-pre-line">{{ $topicTeaser }}</p>
                 <a href="#topic-release"

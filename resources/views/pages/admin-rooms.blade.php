@@ -13,7 +13,7 @@
 <section class="bg-primary-600 text-white py-12 print:py-2 print:bg-white print:text-black">
     <div class="container mx-auto px-4">
         <h1 class="text-3xl md:text-4xl font-bold mb-2">Rooms {{ $year }}</h1>
-        <p class="text-primary-200 print:hidden">Only organisers signed in through Cloudflare Access can see this page. Teams choose their room at <a class="underline" href="/rooms">/rooms</a>: anyone of a team picks the team from the list.</p>
+        <p class="text-primary-100 print:hidden">Only organisers signed in through Cloudflare Access can see this page. Teams choose their room at <a class="underline" href="/rooms">/rooms</a>: anyone of a team picks the team from the list.</p>
     </div>
 </section>
 

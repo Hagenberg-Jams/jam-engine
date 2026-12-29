@@ -13,7 +13,7 @@
 <section class="bg-primary-600 text-white py-12">
     <div class="container mx-auto px-4">
         <h1 class="text-3xl md:text-4xl font-bold mb-2">Team repositories {{ $year }}</h1>
-        <p class="text-primary-200">Only organisers signed in through Cloudflare Access can see this page. Teams request their repository at <a class="underline" href="/repo">/repo</a>, and the contact of the chosen team gets a mail about it.</p>
+        <p class="text-primary-100">Only organisers signed in through Cloudflare Access can see this page. Teams request their repository at <a class="underline" href="/repo">/repo</a>, and the contact of the chosen team gets a mail about it.</p>
     </div>
 </section>
 

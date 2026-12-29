@@ -16,7 +16,7 @@
 <section class="bg-primary-600 text-white py-16">
     <div class="container mx-auto px-4">
         <h1 class="text-4xl md:text-5xl font-bold mb-2">Rooms at the {{ config('hyde.name') }} {{ $year }}</h1>
-        <p class="text-xl text-primary-200">Choose where your team sets up, so that the start runs smoothly.@if($closes) Open until {{ $closes->format('l, j F, H:i') }}.@endif</p>
+        <p class="text-xl text-primary-100">Choose where your team sets up, so that the start runs smoothly.@if($closes) Open until {{ $closes->format('l, j F, H:i') }}.@endif</p>
     </div>
 </section>
 

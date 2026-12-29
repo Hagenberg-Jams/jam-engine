@@ -10,7 +10,7 @@
 <section class="bg-primary-600 text-white py-16">
     <div class="container mx-auto px-4">
         <h1 class="text-4xl md:text-5xl font-bold mb-2">People of the {{ config('hyde.name') }}</h1>
-        <p class="text-xl text-primary-200">
+        <p class="text-xl text-primary-100">
             {{ count($persons) }} Participant{{ count($persons) !== 1 ? 's' : '' }} in {{ $totalJams }} {{ $totalJams !== 1 ? config('jam.labels.jams') : config('jam.labels.jam') }}
         </p>
     </div>
@@ -27,7 +27,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
                     </svg>
                 <input type="search" id="people-search-input" placeholder="Search by name…"
-                       class="w-64 max-w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                       class="w-64 max-w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                        aria-label="Search people by name">
                 </div>
                 {{-- Empties the search. Visible only while there is one, but always takes its place, so that nothing moves. --}}
