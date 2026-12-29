@@ -62,7 +62,7 @@
                 @else
                     <li><strong>Your animation as a video file</strong> ({{ strtoupper(implode(', ', $function['extensions'])) }}), in the best quality you have.</li>
                 @endif
-                <li><strong>README.md</strong> with the name of your {{ $project }}, your team, its members and a short description in English{{ $game ? ', and the controls' : '' }}. Start from our template and fill in every section: <a href="/submit/README.md" download="README.md" class="font-semibold underline text-primary-700 dark:text-primary-300">Download the README template</a></li>
+                <li><strong>README.md</strong> with the name of your {{ $project }}, your team, its members and a short description in English{{ $game ? ', and the controls' : '' }}. Start from our template and fill in every section: <a href="/submit/README.md" download="README.md" class="font-semibold underline text-primary-700 dark:text-primary-300">Download the README template</a>. The names in it go on the website as you write them: use a nickname for anyone who does not want their real name there.</li>
                 @if($shots['min'] > 0)
                     <li><strong>{{ $shots['min'] }} {{ $game ? 'screenshots' : 'stills' }}</strong>{{ $shots['width'] > 0 ? " of at least {$shots['width']}×{$shots['height']} pixels" : '' }} (PNG, JPG or WebP).{{ $game ? ' One should show the start screen, the others different phases of the game.' : '' }}</li>
                 @endif

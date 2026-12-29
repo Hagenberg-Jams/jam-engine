@@ -111,7 +111,7 @@ return [
             'title_hint' => 'Replace "Project name" with the name of your project.',
             'sections' => [
                 ['heading' => 'Team', 'required' => true, 'hint' => 'Your team name.'],
-                ['heading' => 'Team Members', 'aliases' => ['Members'], 'required' => true, 'hint' => 'One person per line, with the name that should appear on the website.', 'list' => true],
+                ['heading' => 'Team Members', 'aliases' => ['Members'], 'required' => true, 'hint' => 'One person per line, written as it should appear on the website. Use your nickname if you do not want your real name there.', 'list' => true],
                 ['heading' => 'Description', 'required' => true, 'hint' => 'A short description in English.'],
             ],
         ],

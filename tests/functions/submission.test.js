@@ -97,7 +97,7 @@ The Awesomes
 
 ## Team Members
 
-<!-- One person per line, with the name that should appear on the website. -->
+<!-- One person per line, written as it should appear on the website. Use your nickname if you do not want your real name there. -->
 -
 
 ## Description
