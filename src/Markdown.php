@@ -23,4 +23,16 @@ class Markdown
             'renderer' => ['soft_break' => "<br>\n"],
         ]));
     }
+
+    /**
+     * The words of a Markdown text on one line, without its markup or HTML: for a teaser that the layout cuts.
+     */
+    public static function plainText(string $text): string
+    {
+        $html = Str::markdown(trim($text), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+        // A space for every tag, so that the words of two blocks or lines do not run together.
+        $plain = html_entity_decode(strip_tags(str_replace('<', ' <', $html)), ENT_QUOTES | ENT_HTML5);
+
+        return trim((string) preg_replace('/\s+/u', ' ', $plain));
+    }
 }

@@ -203,11 +203,11 @@
                     $isWinner = $winner !== 'no' && $winner !== '';
                     $category = is_string($entry['category'] ?? null) && isset($yearCategories[$entry['category']]) ? $entry['category'] : null;
                 @endphp
-                <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+                <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
                      data-project-name="{{ strtolower($projectName) }}" data-team-name="{{ strtolower($team['name'] ?? '') }}">
                     {{-- The image leads to the project like its title. The title link is the one for keyboard and screen reader. --}}
                     <a href="/{{ $year }}/{{ $projectSlug }}" tabindex="-1" aria-hidden="true"
-                       class="block aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                       class="block shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                         @if($imagePath && file_exists(base_path("_media/{$year}/{$headerImage}")))
                             <img src="/media/{{ $year }}/{{ $headerImage }}" alt="{{ $projectName }}"
                                  class="w-full h-full object-cover">
@@ -220,7 +220,7 @@
                             </div>
                         @endif
                     </a>
-                    <div class="p-6">
+                    <div class="flex flex-1 flex-col p-6">
                         <h3 class="text-xl font-bold dark:text-white">
                             <a href="/{{ $year }}/{{ $projectSlug }}"
                                class="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{{ $projectName }}</a>
@@ -238,8 +238,10 @@
                                 @endforeach
                             </p>
                         @endif
-                        <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">{{ Str::limit(strip_tags($description), 100) }}</p>
-                        <div class="flex gap-2 flex-wrap mb-4">
+                        {{-- The layout cuts the teaser after three lines, at the end of a word. The limit only keeps the page small. --}}
+                        <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">{{ Str::words(\HagenbergJams\JamEngine\Markdown::plainText($description), 60) }}</p>
+                        {{-- Tags and link sit at the bottom, so that they line up across the cards of a row. --}}
+                        <div class="mt-auto flex gap-2 flex-wrap mb-4">
                         @if($category)
                         <span class="text-xs bg-primary-100 dark:bg-primary-900 text-primary-800 dark:text-primary-100 px-2 py-1 rounded font-semibold" title="{{ config('jam.labels.category') }}">{{ $yearCategories[$category]['name'] }}</span>
                         @endif
@@ -320,7 +322,7 @@
                     }
 
                     if (show) {
-                        card.style.display = 'block';
+                        card.style.display = '';
                         setTimeout(() => {
                             card.style.opacity = '1';
                             card.style.transform = 'scale(1)';
