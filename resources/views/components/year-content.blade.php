@@ -236,7 +236,7 @@
                 <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} group relative flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl motion-safe:hover:-translate-y-1 focus-within:shadow-xl"
                      data-project-name="{{ strtolower($projectName) }}" data-team-name="{{ strtolower($team['name'] ?? '') }}">
                     {{-- The link of the title covers the whole card, so image and text lead to the project with one link. --}}
-                    <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                    <div class="relative shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                         @if($imagePath && file_exists(base_path("_media/{$year}/{$headerImage}")))
                             {{-- A small variant for the card. Only the first row loads at once, and not even that below a row of winners. --}}
                             @php $cardImage = \HagenbergJams\JamEngine\Services\CardImages::attributes("{$year}/{$headerImage}"); @endphp
@@ -253,17 +253,11 @@
                                 </svg>
                             </div>
                         @endif
-                    </div>
-                    <div class="flex flex-1 flex-col p-6">
-                        <h3 class="text-xl font-bold dark:text-white">
-                            <a href="/{{ $year }}/{{ $projectSlug }}"
-                               class="group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500">{{ $projectName }}</a>
-                        </h3>
-                        <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-1 mb-3 break-words">by {{ $team['name'] ?? 'Unknown Team' }}</p>
                         @if($isWinner)
-                            <p class="mb-3 flex flex-wrap gap-2">
+                            {{-- The award sits on the image, so that the text of every card starts at the same height. --}}
+                            <p class="absolute left-3 top-3 right-3 flex flex-wrap gap-2">
                                 @foreach(array_filter(array_map('trim', explode(',', $winner))) as $award)
-                                    <span class="inline-flex items-center gap-1.5 rounded bg-amber-300 px-2 py-1 text-xs font-semibold text-gray-900">
+                                    <span class="inline-flex items-center gap-1.5 rounded bg-amber-300 px-2 py-1 text-xs font-semibold text-gray-900 shadow">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 4m10-4h3a3 3 0 01-3 4"></path>
                                         </svg>
@@ -272,6 +266,13 @@
                                 @endforeach
                             </p>
                         @endif
+                    </div>
+                    <div class="flex flex-1 flex-col p-6">
+                        <h3 class="text-xl font-bold dark:text-white">
+                            <a href="/{{ $year }}/{{ $projectSlug }}"
+                               class="group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500">{{ $projectName }}</a>
+                        </h3>
+                        <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-1 mb-3 break-words">by {{ $team['name'] ?? 'Unknown Team' }}</p>
                         {{-- The layout cuts the teaser after three lines, at the end of a word. The limit only keeps the page small. --}}
                         <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">{{ Str::words(\HagenbergJams\JamEngine\Markdown::plainText($description), 60) }}</p>
                         {{-- Tags and link sit at the bottom, so that they line up across the cards of a row. --}}
