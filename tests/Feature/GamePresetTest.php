@@ -15,7 +15,9 @@ it('renders the game sections', function (): void {
 
     expect($html)->toContain('About the Game')
         ->toContain('2–4 Players')
-        ->toContain('Move: WASD')
+        // The controls are Markdown: a list from the README, and plain lines keep their line breaks.
+        ->toContain('<li><strong>Move:</strong> WASD</li>')
+        ->toContain("Press Start<br>\nto play.")
         ->toContain('/games/2025/space-game-Windows.zip');
 });
 

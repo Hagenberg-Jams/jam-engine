@@ -2,7 +2,7 @@
     name: 'Space Game'
     players: '2-4'
     controls: [keyboard, gamepad]
-    controls_text: 'Move: WASD'
+    controls_text: "- **Move:** WASD\n- **Jump:** Space\n\nPress Start\nto play."
     description: 'A game in space.'
   team: { name: 'Rockets', members: ['Ann Example', 'Bo Tester'] }
   winner: jury
