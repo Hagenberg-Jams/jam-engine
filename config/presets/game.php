@@ -11,7 +11,6 @@ return [
         'about_project' => 'About the Game',
         'gallery' => 'Screenshots',
         'image' => 'Screenshot',
-        'card_cta' => 'Details and Download',
         'latest_cta' => 'View the games of',
         'vote_cta' => 'Vote for the games of',
         'meta_verb' => 'Play',
