@@ -208,7 +208,6 @@ return [
         'gallery' => 'Images',
         'image' => 'Image',
         'video' => 'Video',
-        'card_cta' => 'Details',
         // The categories of a jam from `categories` in _data/jams/YYYY.yaml.
         'category' => 'Category',
         'latest_cta' => 'View the projects of',

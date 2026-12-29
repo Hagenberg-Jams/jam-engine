@@ -12,7 +12,6 @@ return [
         'gallery' => 'Images',
         'image' => 'Image',
         'video' => 'Watch',
-        'card_cta' => 'Watch',
         'latest_cta' => 'View the animations of',
         'vote_cta' => 'Vote for the animations of',
         'meta_verb' => 'Watch',

@@ -203,13 +203,12 @@
                     $isWinner = $winner !== 'no' && $winner !== '';
                     $category = is_string($entry['category'] ?? null) && isset($yearCategories[$entry['category']]) ? $entry['category'] : null;
                 @endphp
-                <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+                <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} group relative flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl motion-safe:hover:-translate-y-1 focus-within:shadow-xl"
                      data-project-name="{{ strtolower($projectName) }}" data-team-name="{{ strtolower($team['name'] ?? '') }}">
-                    {{-- The image leads to the project like its title. The title link is the one for keyboard and screen reader. --}}
-                    <a href="/{{ $year }}/{{ $projectSlug }}" tabindex="-1" aria-hidden="true"
-                       class="block shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                    {{-- The link of the title covers the whole card, so image and text lead to the project with one link. --}}
+                    <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                         @if($imagePath && file_exists(base_path("_media/{$year}/{$headerImage}")))
-                            <img src="/media/{{ $year }}/{{ $headerImage }}" alt="{{ $projectName }}"
+                            <img src="/media/{{ $year }}/{{ $headerImage }}" alt=""
                                  class="w-full h-full object-cover">
                         @else
                             <div class="w-full h-full flex items-center justify-center text-gray-400">
@@ -219,11 +218,11 @@
                                 </svg>
                             </div>
                         @endif
-                    </a>
+                    </div>
                     <div class="flex flex-1 flex-col p-6">
                         <h3 class="text-xl font-bold dark:text-white">
                             <a href="/{{ $year }}/{{ $projectSlug }}"
-                               class="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{{ $projectName }}</a>
+                               class="group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500">{{ $projectName }}</a>
                         </h3>
                         <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-1 mb-3 break-words">by {{ $team['name'] ?? 'Unknown Team' }}</p>
                         @if($isWinner)
@@ -241,7 +240,7 @@
                         {{-- The layout cuts the teaser after three lines, at the end of a word. The limit only keeps the page small. --}}
                         <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">{{ Str::words(\HagenbergJams\JamEngine\Markdown::plainText($description), 60) }}</p>
                         {{-- Tags and link sit at the bottom, so that they line up across the cards of a row. --}}
-                        <div class="mt-auto flex gap-2 flex-wrap mb-4">
+                        <div class="mt-auto flex gap-2 flex-wrap">
                         @if($category)
                         <span class="text-xs bg-primary-100 dark:bg-primary-900 text-primary-800 dark:text-primary-100 px-2 py-1 rounded font-semibold" title="{{ config('jam.labels.category') }}">{{ $yearCategories[$category]['name'] }}</span>
                         @endif
@@ -268,10 +267,6 @@
                             @foreach(in_array('platforms', $cardMeta, true) ? $platforms : [] as $platform)
                                 <span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-1 rounded">{{ $platform }}</span>
                             @endforeach
-                        </div>
-                        <div>
-                            <a href="/{{ $year }}/{{ $projectSlug }}"
-                               class="text-primary-600 dark:text-primary-400 font-semibold hover:underline">{{ config('jam.labels.card_cta') }} →</a>
                         </div>
                     </div>
                 </div>
@@ -394,7 +389,7 @@
             }
 
             projectCards.forEach(card => {
-                card.style.transition = 'opacity 0.3s, transform 0.3s';
+                card.style.transition = 'opacity 0.3s, transform 0.3s, translate 0.2s, box-shadow 0.2s';
                 card.style.opacity = '1';
                 card.style.transform = 'scale(1)';
             });
