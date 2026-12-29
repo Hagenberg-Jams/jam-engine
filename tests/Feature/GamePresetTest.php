@@ -26,6 +26,8 @@ it('renders the filters, cards and awards on the year page', function (): void {
 
     expect($html)->toContain('data-filter=".singleplayer"')
         ->toContain('project-card multiplayer keyboard gamepad')
+        // The image of a card links to the project, next to the title.
+        ->toContain('<a href="/2025/space-game" tabindex="-1" aria-hidden="true"')
         ->toContain('Jury Award')
         ->toContain('Details and Download')
         ->toContain('placeholder="Search games or teams…"');

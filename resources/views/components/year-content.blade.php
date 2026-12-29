@@ -186,7 +186,9 @@
                 @endphp
                 <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
                      data-project-name="{{ strtolower($projectName) }}" data-team-name="{{ strtolower($team['name'] ?? '') }}">
-                    <div class="relative h-48 bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                    {{-- The image leads to the project like its title. The title link is the one for keyboard and screen reader. --}}
+                    <a href="/{{ $year }}/{{ $projectSlug }}" tabindex="-1" aria-hidden="true"
+                       class="block relative h-48 bg-gray-200 dark:bg-gray-700 overflow-hidden">
                         @if($imagePath && file_exists(base_path("_media/{$year}/{$headerImage}")))
                             <img src="/media/{{ $year }}/{{ $headerImage }}" alt="{{ $projectName }}"
                                  class="w-full h-full object-cover">
@@ -212,7 +214,7 @@
                         </span>
                             </div>
                         @endif
-                    </div>
+                    </a>
                     <div class="p-6">
                         <h3 class="text-xl font-bold mb-2 dark:text-white">
                             <a href="/{{ $year }}/{{ $projectSlug }}"
