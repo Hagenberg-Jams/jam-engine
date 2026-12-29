@@ -5,6 +5,8 @@
 
     $projectFilters = config('jam.project.filters', []);
     $cardMeta = config('jam.project.card_meta', []);
+    // How wide a card image is shown: one, two or three cards in a row, and no wider than a third of the container.
+    $cardImageSizes = '(min-width: 1536px) 480px, (min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw';
 
     // The categories of the jam that its projects use, as filters next to the others.
     $yearCategories = \HagenbergJams\JamEngine\JamData::categories((int) $year);
@@ -162,7 +164,12 @@
                     <li class="group relative flex flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-lg ring-2 ring-amber-400 transition hover:shadow-xl motion-safe:hover:-translate-y-1 focus-within:shadow-xl">
                         <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                             @if($card['image'] !== '' && file_exists(base_path("_media/{$year}/{$card['image']}")))
-                                <img src="/media/{{ $year }}/{{ $card['image'] }}" alt="" class="w-full h-full object-cover">
+                                @php $cardImage = \HagenbergJams\JamEngine\Services\CardImages::attributes("{$year}/{$card['image']}"); @endphp
+                                <img src="{{ $cardImage['src'] }}" alt=""
+                                     @if($cardImage['srcset']) srcset="{{ $cardImage['srcset'] }}" sizes="{{ $cardImageSizes }}" @endif
+                                     @if($cardImage['width']) width="{{ $cardImage['width'] }}" height="{{ $cardImage['height'] }}" @endif
+                                     @if($loop->index >= 3) loading="lazy" @endif decoding="async"
+                                     class="w-full h-full object-cover">
                             @endif
                         </div>
                         <div class="flex flex-1 flex-col p-5">
@@ -226,7 +233,12 @@
                     {{-- The link of the title covers the whole card, so image and text lead to the project with one link. --}}
                     <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                         @if($imagePath && file_exists(base_path("_media/{$year}/{$headerImage}")))
-                            <img src="/media/{{ $year }}/{{ $headerImage }}" alt=""
+                            {{-- A small variant for the card. Only the first row loads at once, and not even that below a row of winners. --}}
+                            @php $cardImage = \HagenbergJams\JamEngine\Services\CardImages::attributes("{$year}/{$headerImage}"); @endphp
+                            <img src="{{ $cardImage['src'] }}" alt=""
+                                 @if($cardImage['srcset']) srcset="{{ $cardImage['srcset'] }}" sizes="{{ $cardImageSizes }}" @endif
+                                 @if($cardImage['width']) width="{{ $cardImage['width'] }}" height="{{ $cardImage['height'] }}" @endif
+                                 @if($loop->index >= 3 || $winnerCards->isNotEmpty()) loading="lazy" @endif decoding="async"
                                  class="w-full h-full object-cover">
                         @else
                             <div class="w-full h-full flex items-center justify-center text-gray-400">
