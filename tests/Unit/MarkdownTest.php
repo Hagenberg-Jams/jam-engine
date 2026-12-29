@@ -23,3 +23,10 @@ it('shows HTML as text and drops unsafe links', function (): void {
         ->not->toContain('<script>')
         ->not->toContain('href="javascript:');
 });
+
+it('gives the words of a text without markup for a teaser', function (): void {
+    expect(Markdown::plainText("Idea:\n\nA **bold** [link](https://example.com) and\na second line.\n\n- One\n- Two"))
+        ->toBe('Idea: A bold link and a second line. One Two')
+        ->and(Markdown::plainText('Tom & Jerry <br> 2 < 3'))
+        ->toBe('Tom & Jerry 2 < 3');
+});

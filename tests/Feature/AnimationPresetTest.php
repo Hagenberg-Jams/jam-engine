@@ -27,7 +27,7 @@ it('hides what only games need', function (): void {
 it('uses its own labels and awards', function (): void {
     expect(page($GLOBALS['animationSite'], '2025.html'))
         ->toContain('Best Sound')
-        ->toContain('Watch →')
+        ->toContain('Animation Jam 2025</h1>')
         ->not->toContain('Jury Award');
 });
 

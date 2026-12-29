@@ -31,17 +31,21 @@ it('renders the filters, cards and awards on the year page', function (): void {
 
     expect($html)->toContain('data-filter=".singleplayer"')
         ->toContain('project-card multiplayer keyboard gamepad')
-        // The image of a card links to the project, next to the title.
-        ->toContain('<a href="/2025/space-game" tabindex="-1" aria-hidden="true"')
+        // One link per card: the link of the title covers the card, and the image is decoration.
+        ->toContain('after:absolute after:inset-0')
+        ->not->toContain('<a href="/2025/space-game" tabindex="-1"')
         ->toContain('Jury Award')
-        ->toContain('Details and Download')
         ->toContain('placeholder="Search games or teams…"')
         // The header names the jam. The team and the award are text in the card.
         ->toContain('Game Jam 2025</h1>')
         ->toContain('by Rockets')
         ->toContain('Winner: Jury Award')
         // A search or filter without a match says so.
-        ->toContain('id="projects-empty"');
+        ->toContain('id="projects-empty"')
+        // Filters stand in named groups and say whether they are pressed.
+        ->toContain('aria-label="Players"')
+        ->toContain('data-filter="*" aria-pressed="true"')
+        ->toContain('data-filter=".singleplayer" aria-pressed="false"');
 });
 
 it('does not announce a jam when none is upcoming', function (): void {
