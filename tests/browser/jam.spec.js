@@ -182,8 +182,13 @@ test.describe('game site', () => {
         await page.locator('#project-search-input').fill('nothing like this');
         await expect(page.locator('.project-card')).toBeHidden();
 
+        // The reset shows only while something is set, and clears the search and the filters.
+        await singleplayer.click();
         await page.locator('#project-search-clear').click();
         await expect(page.locator('.project-card')).toBeVisible();
+        await expect(page.locator('#project-search-input')).toHaveValue('');
+        await expect(all).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#project-search-clear')).toBeHidden();
     });
 
     test('the theme toggle switches to dark mode and remembers it', async ({ page }) => {

@@ -68,20 +68,19 @@
     <h2 id="filter-heading" class="sr-only">Filter {{ config('jam.labels.projects_lower') }}</h2>
     <div class="container mx-auto px-4">
         <div class="flex flex-wrap items-center justify-center gap-4">
-            <div class="flex items-center gap-2">
-                <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor"
-                     viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
-                </svg>
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">Filter:</span>
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-4">
-                <input type="search" id="project-search-input" placeholder="{{ config('jam.labels.search_placeholder') }}"
-                       class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                       aria-label="Search {{ config('jam.labels.projects_lower') }} or teams by name">
-                <button type="button" id="project-search-clear" class="clear-filter-btn px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg font-medium transition-colors">
-                    Clear Filter
+            <div class="relative flex flex-wrap items-center justify-center gap-2">
+                <div class="relative">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+                    </svg>
+                    <input type="search" id="project-search-input" placeholder="{{ config('jam.labels.search_placeholder') }}"
+                           class="w-64 max-w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                           aria-label="Search {{ config('jam.labels.projects_lower') }} or teams by name">
+                </div>
+                {{-- Resets the search and every filter. Shown only while one of them is set. --}}
+                <button type="button" id="project-search-clear" hidden
+                        class="md:absolute md:left-full md:top-1/2 md:-translate-y-1/2 md:ml-2 whitespace-nowrap px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg font-medium transition-colors">
+                    Reset
                 </button>
             </div>
             @if(count($projectFilters) > 0)
@@ -338,6 +337,9 @@
                 if (emptyMessage) {
                     emptyMessage.hidden = shown > 0;
                 }
+                if (clearBtn) {
+                    clearBtn.hidden = searchTerm === '' && activeFilters.length === 0;
+                }
             }
 
             // Pressing a filter releases the others of its group, pressing it again releases it. "All" releases every filter.
@@ -362,30 +364,31 @@
                 });
             });
 
+            // Empties the search and releases every filter, then moves the focus to where the visitor goes on.
+            function resetAll(focusTarget) {
+                if (searchInput) {
+                    searchInput.value = '';
+                }
+                if (allButton) {
+                    selectFilter(allButton);
+                } else {
+                    applyFilters();
+                }
+                if (focusTarget) {
+                    focusTarget.focus();
+                }
+            }
+
             if (resetBtn) {
-                resetBtn.addEventListener('click', function () {
-                    if (searchInput) {
-                        searchInput.value = '';
-                    }
-                    if (allButton) {
-                        selectFilter(allButton);
-                        allButton.focus();
-                    } else {
-                        applyFilters();
-                    }
-                });
+                resetBtn.addEventListener('click', () => resetAll(allButton || searchInput));
             }
 
             if (searchInput) {
                 searchInput.addEventListener('input', applyFilters);
             }
 
-            if (clearBtn && searchInput) {
-                clearBtn.addEventListener('click', function () {
-                    searchInput.value = '';
-                    searchInput.focus();
-                    applyFilters();
-                });
+            if (clearBtn) {
+                clearBtn.addEventListener('click', () => resetAll(searchInput));
             }
 
             projectCards.forEach(card => {
