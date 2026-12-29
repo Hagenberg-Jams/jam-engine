@@ -21,6 +21,34 @@
 /* Import GLightbox CSS */
 @import 'glightbox/dist/css/glightbox.css';
 
+/* The caption of the lightbox in the look of the site: light text on the dark backdrop, in the font of the page,
+   instead of the white box with its own font. */
+.glightbox-clean .gslide-description,
+.glightbox-mobile .glightbox-container .gslide-description {
+    background: transparent;
+}
+.glightbox-clean .gdesc-inner {
+    padding: 0.875rem 1rem 0;
+    text-align: center;
+}
+.glightbox-clean .gslide-title,
+.glightbox-mobile .glightbox-container .gslide-title {
+    margin: 0;
+    font-family: inherit;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #fff;
+}
+.glightbox-clean .gslide-desc,
+.glightbox-mobile .glightbox-container .gslide-desc {
+    margin: 0.125rem 0 0;
+    font-family: inherit;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: oklch(87% 0.01 258);
+}
+
 @config '../../tailwind.config.js';
 
 /* Sites set their brand colours by overriding --jam-primary-* on :root. */

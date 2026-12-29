@@ -23,5 +23,7 @@ it('gives a project card a small image that loads late, and leaves the source un
 
     expect(getimagesize("{$site}/_site/media/2025/space-game_header-480w.webp"))->toMatchArray([0 => 480, 1 => 130])
         ->and(getimagesize("{$site}/_site/media/2025/space-game_header-960w.webp"))->toMatchArray([0 => 960, 1 => 260])
-        ->and(glob("{$site}/_media/2025/*"))->toHaveCount(1);
+        ->and(glob("{$site}/_media/2025/*"))->toHaveCount(1)
+        // The variants are kept for the next build.
+        ->and(glob("{$site}/.cache/card-images/*.webp"))->toHaveCount(2);
 });

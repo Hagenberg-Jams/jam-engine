@@ -88,21 +88,3 @@
         @endif
     </div>
 </section>
-
-@push('styles')
-    <link href="https://cdn.jsdelivr.net/npm/glightbox@3.2.0/dist/css/glightbox.min.css" rel="stylesheet">
-@endpush
-
-@push('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/glightbox@3.2.0/dist/js/glightbox.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const lightbox = GLightbox({
-                selector: '[data-lightbox="gallery-{{ $projectSlug }}"]',
-                touchNavigation: true,
-                loop: true,
-                autoplayVideos: false,
-            });
-        });
-    </script>
-@endpush

@@ -10,7 +10,7 @@ use Hyde\Hyde;
  * Small variants of an image for a card, made while the pages are built.
  *
  * They are written into the built site, not into the media folder of the sources, so no source file changes and
- * nothing new has to be committed. Without the GD extension there are no variants and the page uses the original.
+ * nothing new has to be committed. A copy is kept in a cache folder, so a later build only makes what is new. Without the GD extension there are no variants and the page uses the original.
  */
 class CardImages
 {
@@ -19,19 +19,23 @@ class CardImages
 
     private const QUALITY = 80;
 
+    /** Where finished variants are kept between builds, relative to the site. Not committed. */
+    public const CACHE = '.cache/card-images';
+
     /** @var array<string, array{width: int, height: int, variants: array<int, string>}|null> */
     private static array $cache = [];
 
     /**
      * The `src`, `srcset`, width and height for an image of the media folder, such as "2025/space-game_header.webp".
      *
+     * @param  array<int, int>  $widths  The widths of the variants, smallest first
      * @return array{src: string, srcset: string|null, width: int|null, height: int|null}
      */
-    public static function attributes(string $image): array
+    public static function attributes(string $image, array $widths = self::WIDTHS): array
     {
         $image = ltrim(str_replace('\\', '/', $image), '/');
         $original = '/' . Hyde::getMediaOutputDirectory() . '/' . $image;
-        $entry = self::$cache[$image] ??= self::make($image);
+        $entry = self::$cache[$image . '@' . implode(',', $widths)] ??= self::make($image, $widths);
 
         if ($entry === null) {
             return ['src' => $original, 'srcset' => null, 'width' => null, 'height' => null];
@@ -51,8 +55,11 @@ class CardImages
         ];
     }
 
-    /** @return array{width: int, height: int, variants: array<int, string>}|null */
-    private static function make(string $image): ?array
+    /**
+     * @param  array<int, int>  $widths
+     * @return array{width: int, height: int, variants: array<int, string>}|null
+     */
+    private static function make(string $image, array $widths): ?array
     {
         $source = Hyde::path(Hyde::getMediaDirectory() . '/' . $image);
         $size = is_file($source) ? @getimagesize($source) : false;
@@ -68,17 +75,30 @@ class CardImages
         $directory = dirname($image) === '.' ? '' : dirname($image) . '/';
         $name = pathinfo($image, PATHINFO_FILENAME);
         $picture = null;
+        $hash = null;
 
-        foreach (self::WIDTHS as $width) {
+        foreach ($widths as $width) {
             if ($size[0] <= $width) {
                 continue;
             }
             $file = "{$directory}{$name}-{$width}w.webp";
             $target = Hyde::sitePath(Hyde::getMediaOutputDirectory() . '/' . $file);
 
-            if (!is_file($target)) {
-                $picture ??= @imagecreatefromstring((string) file_get_contents($source));
-                if ($picture === false || !self::write($picture, $width, $target)) {
+            // A local build keeps the media of the last one. A variant older than its source is made again.
+            if (!is_file($target) || filemtime($target) < filemtime($source)) {
+                // Kept between builds under the content of the source, as the built site is emptied before each build.
+                $hash ??= sha1_file($source);
+                $kept = Hyde::path(self::CACHE . "/{$hash}-{$width}.webp");
+                if (!is_file($kept)) {
+                    $picture ??= @imagecreatefromstring((string) file_get_contents($source));
+                    if ($picture === false || !self::write($picture, $width, $kept)) {
+                        continue;
+                    }
+                }
+                if (!is_dir(dirname($target))) {
+                    mkdir(dirname($target), 0777, true);
+                }
+                if (!copy($kept, $target)) {
                     continue;
                 }
             }

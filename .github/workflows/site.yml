@@ -66,6 +66,13 @@ jobs:
       - run: php hyde jam:validate
       - run: npm run build
 
+      # The small variants of the images, which the build would otherwise make again each time.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/card-images
+          key: card-images-${{ hashFiles('_media/**') }}
+          restore-keys: card-images-
+
       # The secrets are only used here for the first build after the release.
       # Before that, the engine leaves them out of the page.
       - run: php hyde build --no-interaction
