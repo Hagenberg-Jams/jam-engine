@@ -105,6 +105,23 @@
             </div>
             @endif
         </div>
+        {{-- What the categories of this jam mean, in the words of the jam data. Closed until asked for. --}}
+        @php
+            $explainedCategories = collect($yearCategories)->filter(fn($category) => is_string($category['description'] ?? null) && $category['description'] !== '');
+        @endphp
+        @if($explainedCategories->isNotEmpty())
+        <details class="mx-auto mt-4 max-w-5xl text-sm text-gray-700 dark:text-gray-300">
+            <summary class="mx-auto w-fit cursor-pointer rounded-lg px-3 py-2 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700">{{ config('jam.labels.category') }}: what do the categories mean?</summary>
+            <dl class="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-3">
+                @foreach($explainedCategories as $category)
+                <div>
+                    <dt class="font-semibold text-gray-900 dark:text-white">{{ $category['name'] }}</dt>
+                    <dd class="mt-1">{{ $category['description'] }}</dd>
+                </div>
+                @endforeach
+            </dl>
+        </details>
+        @endif
     </div>
 </section>
 @endif
