@@ -128,62 +128,63 @@
 
 <!-- Winners Section -->
 @php
-    $winners = collect($projects)->filter(function($entry) {
-        $winner = $entry['winner'] ?? 'no';
-        return $winner !== 'no' && $winner !== '';
-    });
-    
-    $winnersByCategory = [];
-    $hasWinners = false;
-    
-    if($winners->isNotEmpty()) {
-        foreach($winners as $entry) {
-            $winner = $entry['winner'] ?? 'no';
-            $projectName = $entry['project']['name'] ?? 'Unknown ' . config('jam.labels.project');
-            $teamName = $entry['team']['name'] ?? 'Unknown Team';
-            $projectSlug = Str::slug($projectName);
-            
-            // Handle multiple categories (e.g., "jury, people")
-            $categories = array_map('trim', explode(',', $winner));
-            
-            foreach($categories as $category) {
-                if(!isset($winnersByCategory[$category])) {
-                    $winnersByCategory[$category] = [];
-                }
-                $winnersByCategory[$category][] = [
-                    'project' => $projectName,
-                    'team' => $teamName,
-                    'slug' => $projectSlug,
-                ];
-            }
-        }
-        
-        $hasWinners = count($winnersByCategory) > 0;
-    }
-    
     $categoryNames = \HagenbergJams\JamEngine\JamData::awards((int) $year);
     $categoryOrder = array_keys($categoryNames);
+
+    // One entry per winning project with its awards, in the order of the awards: first by the highest award.
+    $winnerCards = collect($projects)
+        ->map(function ($entry) use ($categoryOrder) {
+            $awards = array_values(array_filter(array_map('trim', explode(',', (string) ($entry['winner'] ?? 'no'))), fn($award) => $award !== '' && $award !== 'no'));
+            $rank = fn($award) => ($position = array_search($award, $categoryOrder, true)) === false ? count($categoryOrder) : $position;
+            usort($awards, fn($a, $b) => $rank($a) <=> $rank($b));
+            $name = $entry['project']['name'] ?? 'Unknown ' . config('jam.labels.project');
+
+            return [
+                'project' => $name,
+                'team' => $entry['team']['name'] ?? 'Unknown Team',
+                'slug' => Str::slug($name),
+                'image' => is_string($entry['headerimage'] ?? null) ? $entry['headerimage'] : '',
+                'awards' => $awards,
+                'rank' => $awards === [] ? null : $rank($awards[0]),
+            ];
+        })
+        ->filter(fn($card) => $card['awards'] !== [])
+        ->sortBy('rank')
+        ->values();
 @endphp
 
-@if($hasWinners)
-    <section class="py-12 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+@if($winnerCards->isNotEmpty())
+    <section class="py-12 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" aria-labelledby="winners-heading">
         <div class="container mx-auto px-4">
-            <h2 class="text-3xl font-bold mb-6 dark:text-white">Winners</h2>
-            <div class="space-y-4">
-                @foreach($categoryOrder as $category)
-                    @if(isset($winnersByCategory[$category]))
-                        @foreach($winnersByCategory[$category] as $winner)
-                            <p class="text-gray-700 dark:text-gray-300">
-                                Winner in the category <strong
-                                        class="font-semibold dark:text-white">{{ $categoryNames[$category] ?? ucfirst($category) }}</strong>:
-                                <a href="/{{ $year }}/{{ $winner['slug'] }}"
-                                   class="text-primary-600 dark:text-primary-400 hover:underline font-semibold">{{ $winner['project'] }}</a>
-                                by {{ $winner['team'] }}
+            <h2 id="winners-heading" class="text-3xl font-bold mb-6 dark:text-white">Winners</h2>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                @foreach($winnerCards as $card)
+                    <li class="group relative flex flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-lg ring-2 ring-amber-400 transition hover:shadow-xl motion-safe:hover:-translate-y-1 focus-within:shadow-xl">
+                        <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                            @if($card['image'] !== '' && file_exists(base_path("_media/{$year}/{$card['image']}")))
+                                <img src="/media/{{ $year }}/{{ $card['image'] }}" alt="" class="w-full h-full object-cover">
+                            @endif
+                        </div>
+                        <div class="flex flex-1 flex-col p-5">
+                            <p class="mb-2 flex flex-wrap gap-2">
+                                @foreach($card['awards'] as $award)
+                                    <span class="inline-flex items-center gap-1.5 rounded bg-amber-300 px-2 py-1 text-sm font-semibold text-gray-900">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 4m10-4h3a3 3 0 01-3 4"></path>
+                                        </svg>
+                                        {{ $categoryNames[$award] ?? ucfirst($award) }}
+                                    </span>
+                                @endforeach
                             </p>
-                        @endforeach
-                    @endif
+                            <h3 class="text-xl font-bold dark:text-white">
+                                <a href="/{{ $year }}/{{ $card['slug'] }}"
+                                   class="group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500">{{ $card['project'] }}</a>
+                            </h3>
+                            <p class="mt-1 text-sm font-semibold text-gray-700 dark:text-gray-300 break-words">by {{ $card['team'] }}</p>
+                        </div>
+                    </li>
                 @endforeach
-            </div>
+            </ul>
         </div>
     </section>
 @endif

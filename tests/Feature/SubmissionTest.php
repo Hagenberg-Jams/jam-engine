@@ -163,7 +163,8 @@ it('asks for the category of the jam when uploading, and shows it with the proje
         // The year page explains the categories that have a description.
         ->toContain('what do the categories mean?')->toContain('<dd class="mt-1">No AI at all.</dd>')->not->toContain('>Occasional</dt>')
         ->toMatch('#class="project-card [^"]*category-purists#')
-        ->toMatch('#Winner in the category <strong[^>]*>Purists</strong>#')
+        // The winner of the category has a card of its own above the others.
+        ->toMatch('#id="winners-heading".*?<li class="group[^"]*ring-amber-400.*?Purists\\s*</span>.*?<a href="/2025/space-game"#s')
         ->and(page($site, '2025/space-game.html'))->toContain('Category: Purists')
         ->and(runHyde($site, 'jam:validate')->getOutput())->not->toContain('unknown');
 });
