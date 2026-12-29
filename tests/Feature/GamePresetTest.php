@@ -19,11 +19,12 @@ it('renders the game sections', function (): void {
         ->toContain('<li><strong>Move:</strong> WASD</li>')
         ->toContain("Press Start<br>\nto play.")
         ->toContain('/games/2025/space-game-Windows.zip')
-        // The download says what it is, and the header of the page leads to it.
+        // The download says what it is. It stands beside the text with the key facts, so no link has to jump to it.
         ->toContain('Download for Windows')
         ->toContain('(.zip, 84 MB)')
-        ->toContain('href="#download"')
-        ->toContain('id="download"');
+        ->toContain('id="download"')
+        ->not->toContain('href="#download"');
+    expect($html)->toMatch('#<aside[^>]*aria-label="Download and key facts".*?id="download".*?<dt[^>]*>Players</dt>.*?</aside>.*?About the Game#s');
 });
 
 it('renders the filters, cards and awards on the year page', function (): void {

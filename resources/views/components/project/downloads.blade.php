@@ -2,10 +2,19 @@
         @if(count($downloads) > 0)
             @php
                 $hasWebArchive = false;
+                // A project that is only played in the browser has nothing to download.
+                $onlyHosted = collect($downloads)->every(function ($download) {
+                    $file = $download['file'] ?? '';
+                    $extension = strtolower(pathinfo((string) parse_url($file, PHP_URL_PATH), PATHINFO_EXTENSION));
+
+                    return strtolower($download['platform'] ?? '') === 'web'
+                        && (str_starts_with($file, 'http://') || str_starts_with($file, 'https://'))
+                        && !in_array($extension, ['zip', '7z', 'rar', 'gz', 'tgz'], true);
+                });
             @endphp
-            <div class="mb-12 scroll-mt-24" id="download">
-                <h2 class="text-3xl font-bold mb-6 dark:text-white">Download</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="mb-8 last:mb-0 scroll-mt-24" id="download">
+                <h2 class="text-2xl font-bold mb-4 dark:text-white">{{ $onlyHosted ? 'Play' : 'Download' }}</h2>
+                <div class="grid grid-cols-1 sm:max-lg:grid-cols-2 gap-3">
                     @foreach($downloads as $download)
                         @php
                             $file = $download['file'] ?? '';
@@ -39,7 +48,7 @@
                             }
                         @endphp
                         <a href="{{ $downloadUrl }}"
-                           class="inline-flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-4 rounded-lg text-center font-semibold transition-colors"
+                           class="flex items-center gap-3 bg-primary-600 hover:bg-primary-700 text-white px-5 py-3.5 rounded-lg font-semibold transition-colors"
                            @if(!$isUrl) download @endif>
                             @if($playsInBrowser)
                                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -50,7 +59,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
                                 </svg>
                             @endif
-                            <span>{{ $label }}@if(count($details) > 0) <span class="font-normal">({{ implode(', ', $details) }})</span>@endif</span>
+                            <span>{{ $label }}@if(count($details) > 0) <span class="block text-sm font-normal">({{ implode(', ', $details) }})</span>@endif</span>
                         </a>
                     @endforeach
                 </div>

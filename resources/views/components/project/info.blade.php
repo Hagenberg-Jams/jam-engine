@@ -1,30 +1,24 @@
-<!-- Key facts: short terms and values in one row, not a tile each -->
-        <dl class="mb-12 flex flex-wrap gap-x-12 gap-y-4 border-y border-gray-200 dark:border-gray-700 py-5">
-            <div>
-                <dt class="text-sm text-gray-600 dark:text-gray-400">Players</dt>
-                <dd class="mt-1 text-lg font-semibold dark:text-white">
-                    @php
-                        // Format players display: support ranges like "3-8" or single numbers
-                        if (preg_match('/^(\d+)-(\d+)$/', (string) $players, $matches)) {
-                            echo $matches[1] . '–' . $matches[2] . ' Players';
-                        } else {
-                            $playerCount = (int) $players;
-                            echo $playerCount . ' Player' . ($playerCount !== 1 ? 's' : '');
-                        }
-                    @endphp
-                </dd>
-            </div>
-            <div>
-                <dt class="text-sm text-gray-600 dark:text-gray-400">Input</dt>
-                <dd class="mt-1 text-lg font-semibold dark:text-white">{{ implode(', ', array_map('ucfirst', $controls)) }}</dd>
-            </div>
-            <div>
-                <dt class="text-sm text-gray-600 dark:text-gray-400">Versions</dt>
-                <dd class="mt-1 text-lg font-semibold dark:text-white">
-                    @php
-                        $platforms = collect($downloads)->pluck('platform')->unique()->values();
-                    @endphp
-                    {{ $platforms->implode(', ') }}
-                </dd>
-            </div>
+<!-- Key facts: terms and values, one per line -->
+        @php
+            // Format players display: support ranges like "3-8" or single numbers
+            if (preg_match('/^(\d+)-(\d+)$/', (string) $players, $matches)) {
+                $playersText = $matches[1] . '–' . $matches[2] . ' Players';
+            } else {
+                $playerCount = (int) $players;
+                $playersText = $playerCount . ' Player' . ($playerCount !== 1 ? 's' : '');
+            }
+            $facts = [
+                'Players' => $playersText,
+                'Input' => implode(', ', array_map('ucfirst', $controls)),
+                'Versions' => collect($downloads)->pluck('platform')->unique()->values()->implode(', '),
+            ];
+        @endphp
+        <dl class="mb-8 last:mb-0 divide-y divide-gray-300 dark:divide-gray-700">
+            @foreach($facts as $term => $value)
+                @continue($value === '')
+                <div class="flex items-baseline justify-between gap-6 py-2.5 first:pt-0 last:pb-0">
+                    <dt class="text-gray-600 dark:text-gray-400">{{ $term }}</dt>
+                    <dd class="text-right font-semibold dark:text-white">{{ $value }}</dd>
+                </div>
+            @endforeach
         </dl>
