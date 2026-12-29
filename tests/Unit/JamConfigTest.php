@@ -14,10 +14,10 @@ it('merges associative arrays and replaces lists', function (): void {
 });
 
 it('applies the preset below the site settings', function (): void {
-    $config = JamConfig::resolve(['type' => 'animation', 'labels' => ['card_cta' => 'See it']]);
+    $config = JamConfig::resolve(['type' => 'animation', 'labels' => ['meta_verb' => 'See it']]);
 
     expect($config['labels']['project'])->toBe('Animation')
-        ->and($config['labels']['card_cta'])->toBe('See it')
+        ->and($config['labels']['meta_verb'])->toBe('See it')
         ->and($config['project']['sections'])->toContain('video')
         ->and($config['features']['downloads'])->toBeFalse();
 });

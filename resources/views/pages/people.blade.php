@@ -21,18 +21,19 @@
     <h2 id="filter-heading" class="sr-only">Filter and sort people</h2>
     <div class="container mx-auto px-4">
         <div class="flex flex-wrap items-center justify-center gap-4">
-            <div class="flex items-center gap-2">
-                <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
-                </svg>
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">Filter:</span>
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-4">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <div class="relative">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+                    </svg>
                 <input type="search" id="people-search-input" placeholder="Search by name…"
-                       class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                       class="w-64 max-w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                        aria-label="Search people by name">
-                <button type="button" id="people-search-clear" class="clear-filter-btn px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg font-medium transition-colors">
-                    Clear Filter
+                </div>
+                {{-- Empties the search. Visible only while there is one, but always takes its place, so that nothing moves. --}}
+                <button type="button" id="people-search-clear"
+                        class="invisible whitespace-nowrap px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg font-medium transition-colors">
+                    Reset
                 </button>
             </div>
             <div class="flex items-center gap-2">
@@ -131,6 +132,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const show = !searchTerm || name.includes(searchTerm);
             card.style.display = show ? '' : 'none';
         });
+        if (clearBtn) {
+            clearBtn.classList.toggle('invisible', searchTerm === '');
+        }
     }
 
     function sortPeople(sortType) {

@@ -11,9 +11,19 @@
     $usedCategories = collect($projects)->pluck('category')->filter(fn($key) => is_string($key) && isset($yearCategories[$key]))->unique()->all();
     foreach (array_keys($yearCategories) as $categoryKey) {
         if (in_array($categoryKey, $usedCategories, true)) {
-            $projectFilters[] = ['label' => $yearCategories[$categoryKey]['name'], 'selector' => '.category-' . $categoryKey];
+            $projectFilters[] = ['label' => $yearCategories[$categoryKey]['name'], 'selector' => '.category-' . $categoryKey, 'group' => config('jam.labels.category')];
         }
     }
+
+    // Filters that share a `group` stand together under its name; one of a group can be active at a time.
+    $filterGroups = [];
+    foreach ($projectFilters as $projectFilter) {
+        $filterGroups[(string) ($projectFilter['group'] ?? '')][] = $projectFilter;
+    }
+    $filterButtonClasses = 'filter-btn group shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border font-semibold transition-colors '
+        . 'bg-white border-gray-300 text-gray-800 hover:bg-gray-100 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600 '
+        . 'aria-pressed:bg-primary-600 aria-pressed:border-primary-600 aria-pressed:text-white aria-pressed:hover:bg-primary-700 '
+        . 'dark:aria-pressed:bg-primary-600 dark:aria-pressed:border-primary-600 dark:aria-pressed:text-white dark:aria-pressed:hover:bg-primary-700';
 @endphp
 
         <!-- Page Header -->
@@ -58,97 +68,123 @@
     <h2 id="filter-heading" class="sr-only">Filter {{ config('jam.labels.projects_lower') }}</h2>
     <div class="container mx-auto px-4">
         <div class="flex flex-wrap items-center justify-center gap-4">
-            <div class="flex items-center gap-2">
-                <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor"
-                     viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
-                </svg>
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">Filter:</span>
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-4">
-                <input type="search" id="project-search-input" placeholder="{{ config('jam.labels.search_placeholder') }}"
-                       class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                       aria-label="Search {{ config('jam.labels.projects_lower') }} or teams by name">
-                <button type="button" id="project-search-clear" class="clear-filter-btn px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg font-medium transition-colors">
-                    Clear Filter
+            <div class="relative flex flex-wrap items-center justify-center gap-2">
+                <div class="relative">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+                    </svg>
+                    <input type="search" id="project-search-input" placeholder="{{ config('jam.labels.search_placeholder') }}"
+                           class="w-64 max-w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                           aria-label="Search {{ config('jam.labels.projects_lower') }} or teams by name">
+                </div>
+                {{-- Resets the search and every filter. Shown only while one of them is set. --}}
+                <button type="button" id="project-search-clear" hidden
+                        class="md:absolute md:left-full md:top-1/2 md:-translate-y-1/2 md:ml-2 whitespace-nowrap px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg font-medium transition-colors">
+                    Reset
                 </button>
             </div>
             @if(count($projectFilters) > 0)
-            <div class="flex w-full md:w-auto gap-3 md:gap-4 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-2 md:pb-0" id="filter-buttons">
-                <button type="button" class="filter-btn active shrink-0 whitespace-nowrap px-6 py-2 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors"
-                        data-filter="*">All {{ config('jam.labels.projects') }}
+            <div class="flex w-full items-center gap-x-8 gap-y-3 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-2 md:pb-0" id="filter-buttons">
+                <button type="button" class="{{ $filterButtonClasses }}" data-filter="*" aria-pressed="true">
+                    <svg class="hidden group-aria-pressed:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    All {{ config('jam.labels.projects') }}
                 </button>
-                @foreach($projectFilters as $projectFilter)
-                <button type="button" class="filter-btn shrink-0 whitespace-nowrap px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-                        data-filter="{{ $projectFilter['selector'] }}">{{ $projectFilter['label'] }}
-                </button>
+                @foreach($filterGroups as $groupLabel => $groupFilters)
+                <div class="flex shrink-0 items-center gap-2" role="group" @if($groupLabel !== '') aria-label="{{ $groupLabel }}" @endif>
+                    @if($groupLabel !== '')
+                    <span class="text-sm font-semibold text-gray-700 dark:text-gray-300" aria-hidden="true">{{ $groupLabel }}</span>
+                    @endif
+                    @foreach($groupFilters as $projectFilter)
+                    <button type="button" class="{{ $filterButtonClasses }}" data-filter="{{ $projectFilter['selector'] }}" aria-pressed="false">
+                        <svg class="hidden group-aria-pressed:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        {{ $projectFilter['label'] }}
+                    </button>
+                    @endforeach
+                </div>
                 @endforeach
             </div>
             @endif
         </div>
+        {{-- What the categories of this jam mean, in the words of the jam data. Closed until asked for. --}}
+        @php
+            $explainedCategories = collect($yearCategories)->filter(fn($category) => is_string($category['description'] ?? null) && $category['description'] !== '');
+        @endphp
+        @if($explainedCategories->isNotEmpty())
+        <details class="mx-auto mt-4 max-w-5xl text-sm text-gray-700 dark:text-gray-300">
+            <summary class="mx-auto w-fit cursor-pointer rounded-lg px-3 py-2 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700">{{ config('jam.labels.category') }}: what do the categories mean?</summary>
+            <dl class="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-3">
+                @foreach($explainedCategories as $category)
+                <div>
+                    <dt class="font-semibold text-gray-900 dark:text-white">{{ $category['name'] }}</dt>
+                    <dd class="mt-1">{{ $category['description'] }}</dd>
+                </div>
+                @endforeach
+            </dl>
+        </details>
+        @endif
     </div>
 </section>
 @endif
 
 <!-- Winners Section -->
 @php
-    $winners = collect($projects)->filter(function($entry) {
-        $winner = $entry['winner'] ?? 'no';
-        return $winner !== 'no' && $winner !== '';
-    });
-    
-    $winnersByCategory = [];
-    $hasWinners = false;
-    
-    if($winners->isNotEmpty()) {
-        foreach($winners as $entry) {
-            $winner = $entry['winner'] ?? 'no';
-            $projectName = $entry['project']['name'] ?? 'Unknown ' . config('jam.labels.project');
-            $teamName = $entry['team']['name'] ?? 'Unknown Team';
-            $projectSlug = Str::slug($projectName);
-            
-            // Handle multiple categories (e.g., "jury, people")
-            $categories = array_map('trim', explode(',', $winner));
-            
-            foreach($categories as $category) {
-                if(!isset($winnersByCategory[$category])) {
-                    $winnersByCategory[$category] = [];
-                }
-                $winnersByCategory[$category][] = [
-                    'project' => $projectName,
-                    'team' => $teamName,
-                    'slug' => $projectSlug,
-                ];
-            }
-        }
-        
-        $hasWinners = count($winnersByCategory) > 0;
-    }
-    
     $categoryNames = \HagenbergJams\JamEngine\JamData::awards((int) $year);
     $categoryOrder = array_keys($categoryNames);
+
+    // One entry per winning project with its awards, in the order of the awards: first by the highest award.
+    $winnerCards = collect($projects)
+        ->map(function ($entry) use ($categoryOrder) {
+            $awards = array_values(array_filter(array_map('trim', explode(',', (string) ($entry['winner'] ?? 'no'))), fn($award) => $award !== '' && $award !== 'no'));
+            $rank = fn($award) => ($position = array_search($award, $categoryOrder, true)) === false ? count($categoryOrder) : $position;
+            usort($awards, fn($a, $b) => $rank($a) <=> $rank($b));
+            $name = $entry['project']['name'] ?? 'Unknown ' . config('jam.labels.project');
+
+            return [
+                'project' => $name,
+                'team' => $entry['team']['name'] ?? 'Unknown Team',
+                'slug' => Str::slug($name),
+                'image' => is_string($entry['headerimage'] ?? null) ? $entry['headerimage'] : '',
+                'awards' => $awards,
+                'rank' => $awards === [] ? null : $rank($awards[0]),
+            ];
+        })
+        ->filter(fn($card) => $card['awards'] !== [])
+        ->sortBy('rank')
+        ->values();
 @endphp
 
-@if($hasWinners)
-    <section class="py-12 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+@if($winnerCards->isNotEmpty())
+    <section class="py-12 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" aria-labelledby="winners-heading">
         <div class="container mx-auto px-4">
-            <h2 class="text-3xl font-bold mb-6 dark:text-white">Winners</h2>
-            <div class="space-y-4">
-                @foreach($categoryOrder as $category)
-                    @if(isset($winnersByCategory[$category]))
-                        @foreach($winnersByCategory[$category] as $winner)
-                            <p class="text-gray-700 dark:text-gray-300">
-                                Winner in the category <strong
-                                        class="font-semibold dark:text-white">{{ $categoryNames[$category] ?? ucfirst($category) }}</strong>:
-                                <a href="/{{ $year }}/{{ $winner['slug'] }}"
-                                   class="text-primary-600 dark:text-primary-400 hover:underline font-semibold">{{ $winner['project'] }}</a>
-                                by {{ $winner['team'] }}
+            <h2 id="winners-heading" class="text-3xl font-bold mb-6 dark:text-white">Winners</h2>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                @foreach($winnerCards as $card)
+                    <li class="group relative flex flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-lg ring-2 ring-amber-400 transition hover:shadow-xl motion-safe:hover:-translate-y-1 focus-within:shadow-xl">
+                        <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                            @if($card['image'] !== '' && file_exists(base_path("_media/{$year}/{$card['image']}")))
+                                <img src="/media/{{ $year }}/{{ $card['image'] }}" alt="" class="w-full h-full object-cover">
+                            @endif
+                        </div>
+                        <div class="flex flex-1 flex-col p-5">
+                            <p class="mb-2 flex flex-wrap gap-2">
+                                @foreach($card['awards'] as $award)
+                                    <span class="inline-flex items-center gap-1.5 rounded bg-amber-300 px-2 py-1 text-sm font-semibold text-gray-900">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm0 2H4a3 3 0 003 4m10-4h3a3 3 0 01-3 4"></path>
+                                        </svg>
+                                        {{ $categoryNames[$award] ?? ucfirst($award) }}
+                                    </span>
+                                @endforeach
                             </p>
-                        @endforeach
-                    @endif
+                            <h3 class="text-xl font-bold dark:text-white">
+                                <a href="/{{ $year }}/{{ $card['slug'] }}"
+                                   class="group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500">{{ $card['project'] }}</a>
+                            </h3>
+                            <p class="mt-1 text-sm font-semibold text-gray-700 dark:text-gray-300 break-words">by {{ $card['team'] }}</p>
+                        </div>
+                    </li>
                 @endforeach
-            </div>
+            </ul>
         </div>
     </section>
 @endif
@@ -185,13 +221,12 @@
                     $isWinner = $winner !== 'no' && $winner !== '';
                     $category = is_string($entry['category'] ?? null) && isset($yearCategories[$entry['category']]) ? $entry['category'] : null;
                 @endphp
-                <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+                <div class="project-card {{ $playerClass }} {{ $controlClasses }} {{ $category ? 'category-' . $category : '' }} group relative flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden hover:shadow-xl motion-safe:hover:-translate-y-1 focus-within:shadow-xl"
                      data-project-name="{{ strtolower($projectName) }}" data-team-name="{{ strtolower($team['name'] ?? '') }}">
-                    {{-- The image leads to the project like its title. The title link is the one for keyboard and screen reader. --}}
-                    <a href="/{{ $year }}/{{ $projectSlug }}" tabindex="-1" aria-hidden="true"
-                       class="block aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                    {{-- The link of the title covers the whole card, so image and text lead to the project with one link. --}}
+                    <div class="shrink-0 aspect-[48/13] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                         @if($imagePath && file_exists(base_path("_media/{$year}/{$headerImage}")))
-                            <img src="/media/{{ $year }}/{{ $headerImage }}" alt="{{ $projectName }}"
+                            <img src="/media/{{ $year }}/{{ $headerImage }}" alt=""
                                  class="w-full h-full object-cover">
                         @else
                             <div class="w-full h-full flex items-center justify-center text-gray-400">
@@ -201,11 +236,11 @@
                                 </svg>
                             </div>
                         @endif
-                    </a>
-                    <div class="p-6">
+                    </div>
+                    <div class="flex flex-1 flex-col p-6">
                         <h3 class="text-xl font-bold dark:text-white">
                             <a href="/{{ $year }}/{{ $projectSlug }}"
-                               class="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">{{ $projectName }}</a>
+                               class="group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500">{{ $projectName }}</a>
                         </h3>
                         <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-1 mb-3 break-words">by {{ $team['name'] ?? 'Unknown Team' }}</p>
                         @if($isWinner)
@@ -220,8 +255,10 @@
                                 @endforeach
                             </p>
                         @endif
-                        <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">{{ Str::limit(strip_tags($description), 100) }}</p>
-                        <div class="flex gap-2 flex-wrap mb-4">
+                        {{-- The layout cuts the teaser after three lines, at the end of a word. The limit only keeps the page small. --}}
+                        <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">{{ Str::words(\HagenbergJams\JamEngine\Markdown::plainText($description), 60) }}</p>
+                        {{-- Tags and link sit at the bottom, so that they line up across the cards of a row. --}}
+                        <div class="mt-auto flex gap-2 flex-wrap">
                         @if($category)
                         <span class="text-xs bg-primary-100 dark:bg-primary-900 text-primary-800 dark:text-primary-100 px-2 py-1 rounded font-semibold" title="{{ config('jam.labels.category') }}">{{ $yearCategories[$category]['name'] }}</span>
                         @endif
@@ -249,10 +286,6 @@
                                 <span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-1 rounded">{{ $platform }}</span>
                             @endforeach
                         </div>
-                        <div>
-                            <a href="/{{ $year }}/{{ $projectSlug }}"
-                               class="text-primary-600 dark:text-primary-400 font-semibold hover:underline">{{ config('jam.labels.card_cta') }} →</a>
-                        </div>
                     </div>
                 </div>
             @endforeach
@@ -276,18 +309,22 @@
             const emptyMessage = document.getElementById('projects-empty');
             const resetBtn = document.getElementById('projects-reset');
 
-            function getActiveCategoryFilter() {
-                const active = document.querySelector('.filter-btn.active');
-                return active ? active.getAttribute('data-filter') : '*';
+            const allButton = document.querySelector('.filter-btn[data-filter="*"]');
+
+            // The selectors of the pressed filters, one per group at most. A card has to match all of them.
+            function getActiveFilters() {
+                return Array.from(filterButtons)
+                    .filter(button => button !== allButton && button.getAttribute('aria-pressed') === 'true')
+                    .map(button => button.getAttribute('data-filter'));
             }
 
             function applyFilters() {
-                const categoryFilter = getActiveCategoryFilter();
+                const activeFilters = getActiveFilters();
                 const searchTerm = (searchInput ? searchInput.value : '').trim().toLowerCase();
                 let shown = 0;
 
                 projectCards.forEach(card => {
-                    const matchesCategory = categoryFilter === '*' || card.matches(categoryFilter);
+                    const matchesCategory = activeFilters.every(selector => card.matches(selector));
                     const matchesSearch = !searchTerm || (
                         (card.getAttribute('data-project-name') || '').includes(searchTerm) ||
                         (card.getAttribute('data-team-name') || '').includes(searchTerm)
@@ -298,7 +335,7 @@
                     }
 
                     if (show) {
-                        card.style.display = 'block';
+                        card.style.display = '';
                         setTimeout(() => {
                             card.style.opacity = '1';
                             card.style.transform = 'scale(1)';
@@ -315,16 +352,25 @@
                 if (emptyMessage) {
                     emptyMessage.hidden = shown > 0;
                 }
+                if (clearBtn) {
+                    clearBtn.hidden = searchTerm === '' && activeFilters.length === 0;
+                }
             }
 
+            // Pressing a filter releases the others of its group, pressing it again releases it. "All" releases every filter.
             function selectFilter(button) {
-                    filterButtons.forEach(btn => {
-                        btn.classList.remove('active', 'bg-primary-600', 'text-white');
-                        btn.classList.add('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
-                    });
-                    button.classList.add('active', 'bg-primary-600', 'text-white');
-                    button.classList.remove('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
-                    applyFilters();
+                if (button === allButton) {
+                    filterButtons.forEach(other => other.setAttribute('aria-pressed', 'false'));
+                } else {
+                    const wasPressed = button.getAttribute('aria-pressed') === 'true';
+                    const group = button.closest('[role="group"]');
+                    (group ? group.querySelectorAll('.filter-btn') : [button]).forEach(other => other.setAttribute('aria-pressed', 'false'));
+                    button.setAttribute('aria-pressed', wasPressed ? 'false' : 'true');
+                }
+                if (allButton) {
+                    allButton.setAttribute('aria-pressed', getActiveFilters().length === 0 ? 'true' : 'false');
+                }
+                applyFilters();
             }
 
             filterButtons.forEach(button => {
@@ -333,35 +379,35 @@
                 });
             });
 
+            // Empties the search and releases every filter, then moves the focus to where the visitor goes on.
+            function resetAll(focusTarget) {
+                if (searchInput) {
+                    searchInput.value = '';
+                }
+                if (allButton) {
+                    selectFilter(allButton);
+                } else {
+                    applyFilters();
+                }
+                if (focusTarget) {
+                    focusTarget.focus();
+                }
+            }
+
             if (resetBtn) {
-                resetBtn.addEventListener('click', function () {
-                    if (searchInput) {
-                        searchInput.value = '';
-                    }
-                    const all = document.querySelector('.filter-btn[data-filter="*"]');
-                    if (all) {
-                        selectFilter(all);
-                        all.focus();
-                    } else {
-                        applyFilters();
-                    }
-                });
+                resetBtn.addEventListener('click', () => resetAll(allButton || searchInput));
             }
 
             if (searchInput) {
                 searchInput.addEventListener('input', applyFilters);
             }
 
-            if (clearBtn && searchInput) {
-                clearBtn.addEventListener('click', function () {
-                    searchInput.value = '';
-                    searchInput.focus();
-                    applyFilters();
-                });
+            if (clearBtn) {
+                clearBtn.addEventListener('click', () => resetAll(searchInput));
             }
 
             projectCards.forEach(card => {
-                card.style.transition = 'opacity 0.3s, transform 0.3s';
+                card.style.transition = 'opacity 0.3s, transform 0.3s, translate 0.2s, box-shadow 0.2s';
                 card.style.opacity = '1';
                 card.style.transform = 'scale(1)';
             });
