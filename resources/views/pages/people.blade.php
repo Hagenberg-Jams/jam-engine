@@ -43,7 +43,7 @@
                 <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">Sort by:</span>
             </div>
             <div class="flex flex-wrap justify-center gap-4" id="sort-buttons">
-                <button class="sort-btn active px-6 py-2 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors" data-sort="name-asc">
+                <button class="sort-btn active px-6 py-2.5 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors" data-sort="name-asc">
                     <span class="flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"></path>
@@ -51,7 +51,7 @@
                         Name (A-Z)
                     </span>
                 </button>
-                <button class="sort-btn px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" data-sort="name-desc">
+                <button class="sort-btn px-6 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" data-sort="name-desc">
                     <span class="flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"></path>
@@ -59,7 +59,7 @@
                         Name (Z-A)
                     </span>
                 </button>
-                <button class="sort-btn px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" data-sort="jams-desc">
+                <button class="sort-btn px-6 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" data-sort="jams-desc">
                     <span class="flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
@@ -67,7 +67,7 @@
                         Most Jams
                     </span>
                 </button>
-                <button class="sort-btn px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" data-sort="jams-asc">
+                <button class="sort-btn px-6 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" data-sort="jams-asc">
                     <span class="flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path>
@@ -90,11 +90,11 @@
         @else
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="people-grid">
                 @foreach($persons as $person)
-                    <div class="person-card bg-gray-200 dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-shadow text-center" 
+                    <div class="person-card relative bg-gray-200 dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-shadow text-center" 
                          data-name="{{ strtolower($person['name']) }}" 
                          data-jams="{{ count($person['years']) }}">
                         <a href="/person/{{ $person['slug'] }}" 
-                           class="text-xl font-bold text-primary-600 dark:text-primary-400 hover:underline block mb-2">
+                           class="text-xl font-bold text-primary-600 dark:text-primary-400 hover:underline block mb-2 after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary-500">
                             {{ $person['name'] }}
                         </a>
                         <p class="text-sm text-gray-600 dark:text-gray-400">

@@ -10,7 +10,7 @@
 @endphp
 
 <a href="{{ $url }}"
-   class="block my-2 md:my-0 md:inline-block py-1 text-gray-700 hover:text-gray-900 dark:text-gray-100 {{ $isActive || $isSection ? 'font-bold' : '' }}"
+   class="block py-2.5 md:inline-block md:py-1 text-gray-700 hover:text-gray-900 dark:text-gray-100 {{ $isActive || $isSection ? 'font-bold' : '' }}"
    @if($isActive) aria-current="page" @elseif($isSection) aria-current="true" @endif>
     {{ $item->getLabel() }}
 </a>

@@ -4,14 +4,28 @@
 @php
     // Resolve the project entry from the provided list + slug.
     $projectEntry = null;
-    foreach (($projects ?? []) as $entry) {
+    $projectList = array_values($projects ?? []);
+    $projectIndex = null;
+    foreach ($projectList as $index => $entry) {
         $project = $entry['project'] ?? [];
         $projectName = $project['name'] ?? '';
         if (\Illuminate\Support\Str::slug($projectName) === ($projectSlug ?? '')) {
             $projectEntry = $entry;
+            $projectIndex = $index;
             break;
         }
     }
+
+    // The projects before and after this one, in the order of the year page.
+    $neighbour = function (?array $entry) use ($year): ?array {
+        $name = $entry['project']['name'] ?? null;
+
+        return is_string($name) && $name !== ''
+            ? ['name' => $name, 'team' => $entry['team']['name'] ?? '', 'url' => "/{$year}/" . \Illuminate\Support\Str::slug($name)]
+            : null;
+    };
+    $previousProject = $projectIndex === null ? null : $neighbour($projectList[$projectIndex - 1] ?? null);
+    $nextProject = $projectIndex === null ? null : $neighbour($projectList[$projectIndex + 1] ?? null);
 
     if ($projectEntry) {
         $project = $projectEntry['project'] ?? [];
@@ -59,6 +73,8 @@
         'team' => $team ?? [],
         'category' => $category,
         'awards' => $awards,
+        'previousProject' => $previousProject,
+        'nextProject' => $nextProject,
     ])
 @endif
 @endsection

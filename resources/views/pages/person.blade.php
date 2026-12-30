@@ -12,7 +12,7 @@
 <section class="bg-primary-600 text-white py-16">
     <div class="container mx-auto px-4">
         <div class="mb-4">
-            <a href="/people" class="text-primary-100 hover:text-white transition-colors">← Back to People</a>
+            <a href="/people" class="inline-block py-2.5 text-primary-100 hover:text-white transition-colors">← Back to People</a>
         </div>
         <h1 class="text-4xl md:text-5xl font-bold mb-2">{{ $personName }}</h1>
         <p class="text-xl text-primary-100">
@@ -37,16 +37,16 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
                 @foreach($projects as $project)
                     <div class="bg-gray-200 dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                        <div class="mb-4">
-                            <a href="/{{ $project['year'] }}/{{ $project['projectSlug'] }}" 
-                               class="text-2xl font-bold text-primary-600 dark:text-primary-400 hover:underline">
+                        <div class="mb-2">
+                            <a href="/{{ $project['year'] }}/{{ $project['projectSlug'] }}"
+                               class="inline-block py-1.5 text-2xl font-bold text-primary-600 dark:text-primary-400 hover:underline">
                                 {{ $project['projectName'] }}
                             </a>
                         </div>
                         <div class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                             <div>
                                 <span class="font-semibold">Year:</span>
-                                <a href="/{{ $project['year'] }}" class="hover:text-primary-600 dark:hover:text-primary-400">
+                                <a href="/{{ $project['year'] }}" class="-mx-2 -my-3 inline-block px-2 py-3 underline hover:text-primary-600 dark:hover:text-primary-400">
                                     {{ $project['year'] }}
                                 </a>
                             </div>

@@ -7,12 +7,11 @@
                         @php
                             $personSlug = \Illuminate\Support\Str::slug(trim(preg_replace('/\s+/', ' ', $member)));
                         @endphp
-                        <div class="bg-gray-200 dark:bg-gray-800 rounded-lg p-4 text-center">
-                            <a href="/person/{{ $personSlug }}" 
-                               class="font-semibold dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                                {{ $member }}
-                            </a>
-                        </div>
+                        {{-- The whole tile is the link, not only the name in it. --}}
+                        <a href="/person/{{ $personSlug }}"
+                           class="flex min-h-14 items-center justify-center rounded-lg bg-gray-200 dark:bg-gray-800 p-4 text-center font-semibold dark:text-white transition-colors hover:bg-gray-300 dark:hover:bg-gray-700 hover:text-primary-700 dark:hover:text-primary-300">
+                            {{ $member }}
+                        </a>
                     @endforeach
                 </div>
             </div>

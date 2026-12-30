@@ -165,3 +165,24 @@ it('links the imprint in the footer, not in the menu', function (): void {
     expect($menu)->toContain('People')->not->toContain('Imprint')
         ->and($html)->toContain('<a href="/imprint"');
 });
+
+it('links the projects before and after a project, in the order of the year page', function (): void {
+    $site = buildSite('game', prepare: function (string $site): void {
+        $more = '';
+        foreach (['Second Game', 'Third Game'] as $name) {
+            $more .= "- project:\n    name: '{$name}'\n    description: 'More.'\n  team: { name: 'Team of {$name}', members: ['Ann Example'] }\n";
+        }
+        file_put_contents("{$site}/_data/projects/2024.yaml", $more, FILE_APPEND);
+    });
+
+    $first = page($site, '2024/old-game.html');
+    $middle = page($site, '2024/second-game.html');
+    $last = page($site, '2024/third-game.html');
+
+    expect($first)->toContain('href="/2024/second-game" rel="next"')->not->toContain('rel="prev"')
+        ->and($middle)->toContain('href="/2024/old-game" rel="prev"')->toContain('href="/2024/third-game" rel="next"')
+        ->toContain('by Team of Third Game')
+        ->and($last)->toContain('href="/2024/second-game" rel="prev"')->not->toContain('rel="next"')
+        // The only project of a year has no neighbours.
+        ->and(page($GLOBALS['gameSite'], '2025/space-game.html'))->not->toContain('rel="prev"')->not->toContain('rel="next"');
+});

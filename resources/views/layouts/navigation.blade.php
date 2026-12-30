@@ -37,7 +37,7 @@
     </div>
 
     <div class="block md:hidden">
-        <button id="navigation-toggle-button" type="button" class="flex items-center px-3 py-1 hover:text-gray-700 dark:text-gray-200"
+        <button id="navigation-toggle-button" type="button" class="flex min-h-11 min-w-11 items-center justify-center px-3 hover:text-gray-700 dark:text-gray-200"
                 aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="main-navigation-links">
             <svg id="open-main-navigation-menu-icon" class="dark:fill-gray-200" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" aria-hidden="true">
                 <title>Open Menu</title>

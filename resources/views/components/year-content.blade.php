@@ -113,7 +113,7 @@
         @endphp
         @if($explainedCategories->isNotEmpty())
         <details class="mx-auto mt-4 max-w-5xl text-sm text-gray-700 dark:text-gray-300">
-            <summary class="mx-auto w-fit cursor-pointer rounded-lg px-3 py-2 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700">{{ config('jam.labels.category') }}: what do the categories mean?</summary>
+            <summary class="mx-auto w-fit cursor-pointer rounded-lg px-3 py-3 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700">{{ config('jam.labels.category') }}: what do the categories mean?</summary>
             <dl class="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-3">
                 @foreach($explainedCategories as $category)
                 <div>
