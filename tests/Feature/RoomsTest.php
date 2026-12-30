@@ -30,7 +30,7 @@ it('builds the room choice, its admin page and its functions', function (): void
     expect(page($site, 'rooms.html'))->toContain('Rooms at the')->toContain('<strong>room</strong>')->toContain('noindex')->toContain('Saturday, 21 November, 09:00')
         ->and(page($site, 'admin/rooms.html'))->toContain('Rooms 2026')
         ->and(page($site, 'register/edit.html'))->toContain('id="room-link"')
-        ->and(page($site, 'index.html'))->toContain('href="/admin/rooms"')->toMatch('#<a[^>]+href="/?rooms\.html"[^>]*>\s*Rooms\s*</a>#')
+        ->and(page($site, 'admin.html'))->toContain('href="/admin/rooms"')->and(page($site, 'index.html'))->toMatch('#<a[^>]+href="/?rooms\.html"[^>]*>\s*Rooms\s*</a>#')
         ->and(page($site, 'sitemap.xml'))->not->toContain('/rooms')
         ->and(file_exists("{$site}/functions/api/rooms/index.js"))->toBeTrue()
         ->and(file_exists("{$site}/functions/api/admin/rooms.js"))->toBeTrue()
@@ -72,7 +72,7 @@ it('closes the room choice at the time in the config, and drops it from the menu
     $closed = buildSite('animation', now: '2026-11-20T21:00:00+01:00', prepare: withRooms(['closes' => '2026-11-20T20:00:00']));
 
     expect($config['closes'])->toStartWith('2026-11-20T20:00:00')
-        ->and(page($closed, 'index.html'))->not->toMatch('#href="/?rooms\.html"#')->toContain('href="/admin/rooms"');
+        ->and(page($closed, 'index.html'))->not->toMatch('#href="/?rooms\.html"#')->and(page($closed, 'admin.html'))->toContain('href="/admin/rooms"');
 });
 
 it('builds nothing of it while it is off, or without the registration form', function (): void {

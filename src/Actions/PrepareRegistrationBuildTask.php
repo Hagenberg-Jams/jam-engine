@@ -108,7 +108,7 @@ class PrepareRegistrationBuildTask extends PostBuildTask
             unlink("{$target}/_repos-config.json");
         }
 
-        $this->removeFromSitemap(['admin/registrations', 'register/edit', 'rooms', 'admin/rooms', 'repo', 'admin/repos']);
+        $this->removeFromSitemap(['admin', 'admin/registrations', 'register/edit', 'rooms', 'admin/rooms', 'repo', 'admin/repos']);
     }
 
     /** @param array<string> $paths */

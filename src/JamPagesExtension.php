@@ -50,6 +50,11 @@ class JamPagesExtension extends HydeExtension
             $this->addPage(InMemoryPage::make('admin/submissions', ['year' => Submission::year()], '', 'pages.admin-submissions'));
         }
 
+        // The overview of the admin pages, which the footer links for the organisers.
+        if (AdminAreas::all() !== []) {
+            $this->addPage(InMemoryPage::make('admin', ['title' => 'Organisers'], '', 'pages.admin'));
+        }
+
         $years = $this->discoverYears();
 
         foreach ($years as $year) {
