@@ -157,3 +157,11 @@ it('answers a missing page in the look of the site, with links from the root', f
         // The page is served for addresses at any depth, so nothing on it may be relative.
         ->not->toMatch('#(href|src)="(?!/|https?:|\#|mailto:|data:)[^"]#');
 });
+
+it('links the imprint in the footer, not in the menu', function (): void {
+    $html = page($GLOBALS['gameSite'], 'index.html');
+    $menu = substr($html, (int) strpos($html, 'id="main-navigation"'), (int) strpos($html, '</nav>') - (int) strpos($html, 'id="main-navigation"'));
+
+    expect($menu)->toContain('People')->not->toContain('Imprint')
+        ->and($html)->toContain('<a href="/imprint"');
+});

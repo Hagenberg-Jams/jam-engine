@@ -112,10 +112,7 @@
             </li>
             @endif
 
-            {{-- 8) Imprint --}}
-            <li class="md:mx-2">
-                <x-navigation.navigation-link :item="NavigationItem::create('imprint', 'Imprint', 30)"/>
-            </li>
+            {{-- The imprint is linked in the footer, where visitors look for it. --}}
         </ul>
     </div>
 </nav>
