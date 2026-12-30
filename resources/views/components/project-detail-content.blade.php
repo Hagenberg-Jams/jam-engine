@@ -1,6 +1,6 @@
 @php
     // Expected variables:
-    // $year, $jam, $projectSlug, $projectName, $description, $players, $controls, $controlsText, $videos, $images, $downloads, $headerImage, $team, $category, $awards
+    // $year, $jam, $projectSlug, $projectName, $description, $players, $controls, $controlsText, $videos, $images, $downloads, $headerImage, $team, $category, $awards, $previousProject, $nextProject
     $sections = config('jam.project.sections', []);
     // The header image opens the page, when the site shows one at all. It is then left out of the sections below.
     $heroImage = in_array('header-image', $sections, true) && !empty($headerImage) && file_exists(base_path("_media/{$year}/{$headerImage}"));
@@ -85,6 +85,24 @@
             @foreach($sections as $section)
                 @include('components.project.' . $section)
             @endforeach
+        @endif
+
+        {{-- On to the neighbours of this project, without the way back over the year page. --}}
+        @if(!empty($previousProject) || !empty($nextProject))
+            <nav class="mt-4 grid gap-4 border-t border-gray-200 dark:border-gray-700 pt-8 sm:grid-cols-2" aria-label="More {{ config('jam.labels.projects_lower') }} of {{ $year }}">
+                @foreach(['previous' => $previousProject ?? null, 'next' => $nextProject ?? null] as $direction => $other)
+                    @if($other)
+                        <a href="{{ $other['url'] }}" rel="{{ $direction === 'previous' ? 'prev' : 'next' }}"
+                           class="group flex flex-col rounded-lg bg-gray-100 dark:bg-gray-800 p-5 transition-colors hover:bg-gray-200 dark:hover:bg-gray-700 {{ $direction === 'next' ? 'sm:col-start-2 sm:items-end sm:text-right' : '' }}">
+                            <span class="text-sm text-gray-600 dark:text-gray-400">{{ $direction === 'previous' ? '← Previous' : 'Next →' }}</span>
+                            <span class="mt-1 text-lg font-bold break-words group-hover:text-primary-700 dark:text-white dark:group-hover:text-primary-300">{{ $other['name'] }}</span>
+                            @if($other['team'] !== '')
+                                <span class="text-sm text-gray-700 dark:text-gray-300 break-words">by {{ $other['team'] }}</span>
+                            @endif
+                        </a>
+                    @endif
+                @endforeach
+            </nav>
         @endif
     </div>
 </section>
