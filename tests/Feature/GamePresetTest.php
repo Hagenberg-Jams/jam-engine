@@ -148,3 +148,12 @@ it('titles a tab with the name as written in the data, before the name of the si
     ['person/ann-example.html', 'Ann Example - Test Jam'],
     ['index.html', 'Test Jam'],
 ]);
+
+it('answers a missing page in the look of the site, with links from the root', function (): void {
+    $html = page($GLOBALS['gameSite'], '404.html');
+
+    expect($html)->toContain('Game over')->toContain('<a href="/" class=')->toContain('href="/2025"')
+        ->toContain('id="main-navigation"')->toContain('noindex')
+        // The page is served for addresses at any depth, so nothing on it may be relative.
+        ->not->toMatch('#(href|src)="(?!/|https?:|\#|mailto:|data:)[^"]#');
+});
