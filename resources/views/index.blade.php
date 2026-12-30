@@ -242,7 +242,7 @@
                         <div class="flex justify-center items-center h-32">
                             @if(!empty($sponsor['url']))
                             <a href="{{ $sponsor['url'] }}" target="_blank"
-                               class="opacity-100 hover:opacity-70 transition-opacity">
+                               class="inline-flex min-h-11 items-center opacity-100 hover:opacity-70 transition-opacity">
                                 <img src="{{ $logoSrc }}" alt="{{ $sponsor['name'] ?? 'Sponsor' }}"
                                      width="{{ $logoWidth }}" height="{{ $logoHeight }}" class="max-w-full h-auto object-contain">
                             </a>

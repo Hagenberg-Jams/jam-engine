@@ -25,7 +25,7 @@
 <section class="bg-primary-600 text-white py-8 md:py-10">
     <div class="container mx-auto px-4">
         <div class="mb-3">
-            <a href="/{{ $year }}" class="inline-block py-2 text-primary-100 hover:text-white transition-colors">← Back to {{ $year }}</a>
+            <a href="/{{ $year }}" class="inline-block py-2.5 text-primary-100 hover:text-white transition-colors">← Back to {{ $year }}</a>
         </div>
         <div>
             <div class="min-w-0">
