@@ -214,6 +214,8 @@ return [
         'vote_cta' => 'Vote for the projects of',
         'meta_verb' => 'See',
         'search_placeholder' => 'Search name or team…',
+        // The words of the 404 page: `title`, `text` and `next`, the heading above its links.
+        'not_found' => [],
     ],
 
     'project' => [

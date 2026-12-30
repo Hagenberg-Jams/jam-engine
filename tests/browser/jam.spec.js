@@ -199,6 +199,21 @@ test.describe('game site', () => {
         await expect(count).toHaveText('');
     });
 
+    test('the skip link shows with the focus and leads to the content', async ({ page }) => {
+        await page.goto('/game/index.html');
+        await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+        const skip = page.locator('#skip-to-content');
+        await page.keyboard.press('Tab');
+        await expect(skip).toBeFocused();
+        const box = await skip.boundingBox();
+        expect(box.width).toBeGreaterThan(100);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#content')).toBeFocused();
+    });
+
     test('the theme toggle switches to dark mode and remembers it', async ({ page }) => {
         await page.goto('/game/index.html');
         const before = await page.evaluate(() => document.documentElement.classList.contains('dark'));

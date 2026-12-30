@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ config('hyde.language', 'de') }}">
+<html lang="{{ config('hyde.language', 'en') }}">
 <head>
     @if(view()->exists('layouts.head'))
         @include('layouts.head')
@@ -8,7 +8,10 @@
     @endif
 </head>
 <body id="app" class="flex flex-col min-h-screen overflow-x-hidden dark:bg-gray-900 dark:text-white">
-    @include('hyde::components.skip-to-content-button')
+    {{-- Hidden until it has the focus, then the first thing a keyboard user sees. Hyde's own link uses classes that are
+         not in the stylesheet of the site, so it never showed. --}}
+    <a href="#content" id="skip-to-content"
+       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-primary-600 focus:px-5 focus:py-3 focus:font-semibold focus:text-white focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-white">Skip to content</a>
     <header class="{{ $__env->hasSection('header') ? 'h-screen flex flex-col' : '' }}">
         @if(view()->exists('layouts.navigation'))
             @include('layouts.navigation')
@@ -23,7 +26,7 @@
         @endif
     </header>
 
-    <main id="content" class="flex-1">
+    <main id="content" tabindex="-1" class="flex-1 focus:outline-none">
         @yield('content')
     </main>
 

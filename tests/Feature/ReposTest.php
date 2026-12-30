@@ -30,7 +30,7 @@ it('builds the repository page, its admin page and its functions', function (): 
     expect(page($site, 'repo.html'))->toContain('Request a team repository')->toContain('<strong>Git</strong>')->toContain('noindex')
         ->toContain('Sunday, 22 November, 21:00')->toContain('content="Request a GitHub repository for your team at the ')
         ->and(page($site, 'admin/repos.html'))->toContain('Team repositories 2026')
-        ->and(page($site, 'index.html'))->toContain('href="/admin/repos"')->toMatch('#<a[^>]+href="/?repo\.html"[^>]*>\s*Repo\s*</a>#')
+        ->and(page($site, 'admin.html'))->toContain('href="/admin/repos"')->and(page($site, 'index.html'))->toMatch('#<a[^>]+href="/?repo\.html"[^>]*>\s*Repo\s*</a>#')
         ->and(page($site, 'sitemap.xml'))->not->toContain('/repo')
         ->and(file_exists("{$site}/functions/api/repos/index.js"))->toBeTrue()
         ->and(file_exists("{$site}/functions/api/admin/repos.js"))->toBeTrue()
@@ -47,7 +47,7 @@ it('builds the repository page, its admin page and its functions', function (): 
 it('closes requests at the time in the config, and drops the page from the menu then', function (): void {
     $closed = buildSite('animation', now: '2026-11-20T21:00:00+01:00', prepare: withRepos(['closes' => '2026-11-20T20:00:00']));
 
-    expect(page($closed, 'index.html'))->not->toMatch('#href="/?repo\.html"#')->toContain('href="/admin/repos"');
+    expect(page($closed, 'index.html'))->not->toMatch('#href="/?repo\.html"#')->and(page($closed, 'admin.html'))->toContain('href="/admin/repos"');
 });
 
 it('builds nothing of it while it is off', function (): void {
@@ -56,5 +56,5 @@ it('builds nothing of it while it is off', function (): void {
     expect(file_exists("{$off}/_site/repo.html"))->toBeFalse()
         ->and(file_exists("{$off}/functions/api/repos/index.js"))->toBeFalse()
         ->and(file_exists("{$off}/functions/api/_repos-config.json"))->toBeFalse()
-        ->and(page($off, 'index.html'))->not->toContain('href="/admin/repos"');
+        ->and(page($off, 'admin.html'))->not->toContain('href="/admin/repos"');
 });

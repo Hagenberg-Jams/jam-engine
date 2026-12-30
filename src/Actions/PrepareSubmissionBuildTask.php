@@ -85,7 +85,7 @@ class PrepareSubmissionBuildTask extends PostBuildTask
         $sitemap = base_path('_site/sitemap.xml');
         $content = is_file($sitemap) ? file_get_contents($sitemap) : false;
         if ($content !== false) {
-            foreach (['submit', 'admin/submissions'] as $path) {
+            foreach (['submit', 'admin', 'admin/submissions'] as $path) {
                 $content = (string) preg_replace('#<url>\s*<loc>[^<]*/' . preg_quote($path, '#') . '(\.html)?</loc>.*?</url>\s*#s', '', $content);
             }
             file_put_contents($sitemap, $content);

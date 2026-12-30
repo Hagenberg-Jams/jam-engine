@@ -140,3 +140,28 @@ it('marks the year of a project in the menu, on its project pages too', function
     expect($project)->toMatch('#<a href="/2025(\.html)?"\s+class="[^"]*font-bold[^"]*"\s+aria-current="true"#')
         ->not->toContain('aria-current="page"');
 });
+
+it('titles a tab with the name as written in the data, before the name of the site', function (string $file, string $title): void {
+    expect(page($GLOBALS['gameSite'], $file))->toContain("<title>{$title}</title>");
+})->with([
+    ['2025/space-game.html', 'Space Game - Test Jam 2025'],
+    ['person/ann-example.html', 'Ann Example - Test Jam'],
+    ['index.html', 'Test Jam'],
+]);
+
+it('answers a missing page in the look of the site, with links from the root', function (): void {
+    $html = page($GLOBALS['gameSite'], '404.html');
+
+    expect($html)->toContain('Game over')->toContain('<a href="/" class=')->toContain('href="/2025"')
+        ->toContain('id="main-navigation"')->toContain('noindex')
+        // The page is served for addresses at any depth, so nothing on it may be relative.
+        ->not->toMatch('#(href|src)="(?!/|https?:|\#|mailto:|data:)[^"]#');
+});
+
+it('links the imprint in the footer, not in the menu', function (): void {
+    $html = page($GLOBALS['gameSite'], 'index.html');
+    $menu = substr($html, (int) strpos($html, 'id="main-navigation"'), (int) strpos($html, '</nav>') - (int) strpos($html, 'id="main-navigation"'));
+
+    expect($menu)->toContain('People')->not->toContain('Imprint')
+        ->and($html)->toContain('<a href="/imprint"');
+});

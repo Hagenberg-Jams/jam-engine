@@ -36,7 +36,7 @@
 <section class="bg-primary-600 text-white py-16">
     <div class="container mx-auto px-4">
         <h1 class="text-4xl md:text-5xl font-bold mb-2">Submit your {{ ucfirst($project) }}</h1>
-        <p class="text-xl text-primary-200">{{ config('hyde.name') }} {{ $year }}@if($deadline) · Deadline {{ $deadline->format('l, j F Y, H:i') }}@endif</p>
+        <p class="text-xl text-primary-100">{{ config('hyde.name') }} {{ $year }}@if($deadline) · Deadline {{ $deadline->format('l, j F Y, H:i') }}@endif</p>
     </div>
 </section>
 

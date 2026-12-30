@@ -14,6 +14,11 @@ return [
         'latest_cta' => 'View the games of',
         'vote_cta' => 'Vote for the games of',
         'meta_verb' => 'Play',
+        'not_found' => [
+            'title' => 'Game over',
+            'text' => 'This level does not exist. The page you are looking for has moved or was never built.',
+            'next' => 'Continue?',
+        ],
         'search_placeholder' => 'Search games or teams…',
     ],
 

@@ -18,7 +18,7 @@
 <section class="bg-primary-600 text-white py-16">
     <div class="container mx-auto px-4">
         <h1 class="text-4xl md:text-5xl font-bold mb-2">Request a team repository</h1>
-        <p class="text-xl text-primary-200">A private GitHub repository for your team at the {{ config('hyde.name') }} {{ $year }}, set up for your engine with Git LFS.@if($closes) Open until {{ $closes->format('l, j F, H:i') }}.@endif</p>
+        <p class="text-xl text-primary-100">A private GitHub repository for your team at the {{ config('hyde.name') }} {{ $year }}, set up for your engine with Git LFS.@if($closes) Open until {{ $closes->format('l, j F, H:i') }}.@endif</p>
     </div>
 </section>
 

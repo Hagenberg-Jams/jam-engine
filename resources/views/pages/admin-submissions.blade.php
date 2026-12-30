@@ -12,7 +12,7 @@
 <section class="bg-primary-600 text-white py-12">
     <div class="container mx-auto px-4">
         <h1 class="text-3xl md:text-4xl font-bold mb-2">Submissions {{ $year }}</h1>
-        <p class="text-primary-200">Only organisers signed in through Cloudflare Access can see this page.</p>
+        <p class="text-primary-100">Only organisers signed in through Cloudflare Access can see this page.</p>
     </div>
 </section>
 

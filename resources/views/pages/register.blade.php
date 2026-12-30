@@ -27,7 +27,7 @@
     <div class="container mx-auto px-4">
         <h1 class="text-4xl md:text-5xl font-bold mb-2">{{ $edit ? 'Your Registration' : 'Register' }} for the {{ config('hyde.name') }} {{ $year }}</h1>
         @if($deadline)
-            <p class="text-xl text-primary-200">Registration closes on {{ $deadline->format('j F Y, H:i') }}</p>
+            <p class="text-xl text-primary-100">Registration closes on {{ $deadline->format('j F Y, H:i') }}</p>
         @endif
     </div>
 </section>

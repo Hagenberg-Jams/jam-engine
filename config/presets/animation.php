@@ -15,6 +15,11 @@ return [
         'latest_cta' => 'View the animations of',
         'vote_cta' => 'Vote for the animations of',
         'meta_verb' => 'Watch',
+        'not_found' => [
+            'title' => 'Cut!',
+            'text' => 'This scene is not in the film. The page you are looking for has moved or was never made.',
+            'next' => 'Back to the story',
+        ],
     ],
 
     'project' => [
