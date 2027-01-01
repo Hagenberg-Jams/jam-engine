@@ -67,7 +67,7 @@ jobs:
       - run: npm run build
 
       # The small variants of the images, which the build would otherwise make again each time.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/card-images
           key: card-images-${{ hashFiles('_media/**') }}
